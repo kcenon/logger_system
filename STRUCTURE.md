@@ -1,5 +1,9 @@
 # Logger System - Project Structure
 
+**English | [한국어](STRUCTURE_KO.md)**
+
+---
+
 ## 📁 Directory Layout
 
 ```
