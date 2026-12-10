@@ -23,9 +23,21 @@ jobs:
       repetitions: 5
       threshold-pct: 10
       comment-title: 'logger_system Performance A/B Report'
+      setup-cmd: |
+        git clone --depth 1 https://github.com/kcenon/common_system.git "$WORKSPACE_ROOT/common_system"
+        cmake -B "$WORKSPACE_ROOT/build-common" -S "$WORKSPACE_ROOT/common_system" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCOMMON_BUILD_TESTS=OFF \
+          -DCOMMON_BUILD_EXAMPLES=OFF \
+          -DCOMMON_BUILD_BENCHMARKS=OFF \
+          -DCOMMON_HEADER_ONLY=ON \
+          -DCMAKE_INSTALL_PREFIX="$WORKSPACE_ROOT/deps-install"
+        cmake --install "$WORKSPACE_ROOT/build-common"
       build-cmd: |
         cmake -B "$BUILD_DIR" -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_PREFIX_PATH="$WORKSPACE_ROOT/deps-install" \
+          -DFETCHCONTENT_SOURCE_DIR_COMMONSYSTEM="$WORKSPACE_ROOT/common_system" \
           -DBUILD_BENCHMARKS=ON \
           -DBUILD_TESTS=OFF \
           -DLOGGER_STANDALONE_MODE=ON
