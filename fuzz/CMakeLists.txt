@@ -26,7 +26,14 @@ add_executable(log_entry_fuzzer log_entry_fuzzer.cpp)
 target_include_directories(log_entry_fuzzer
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../include
+        $<$<BOOL:${COMMON_SYSTEM_INCLUDE_DIR}>:${COMMON_SYSTEM_INCLUDE_DIR}>
+        $<$<BOOL:${COMMON_SYSTEM_DIR}>:${COMMON_SYSTEM_DIR}>
 )
+if(TARGET kcenon::common_system)
+    target_link_libraries(log_entry_fuzzer PRIVATE kcenon::common_system)
+elseif(TARGET common_system)
+    target_link_libraries(log_entry_fuzzer PRIVATE common_system)
+endif()
 
 target_compile_features(log_entry_fuzzer PRIVATE cxx_std_20)
 target_compile_options(log_entry_fuzzer PRIVATE ${FUZZER_FLAGS})
