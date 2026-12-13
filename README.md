@@ -206,26 +206,20 @@ For comprehensive examples including all decorators, performance patterns, and r
 - [examples/decorator_usage.cpp](examples/decorator_usage.cpp) - Complete decorator pattern guide
 - [examples/writer_builder_example.cpp](examples/writer_builder_example.cpp) - Builder pattern examples
 
-> **Migration Notice**: If you're upgrading from earlier versions that use manual decorator nesting, see the [Decorator Pattern Migration Guide](docs/guides/DECORATOR_MIGRATION.md#deprecation-timeline-and-legacy-patterns) for migration scenarios. Manual nesting is deprecated in favor of `writer_builder` and will be discouraged in v5.0.0.
+> **Migration Notice**: If you're upgrading from earlier versions that use manual decorator nesting, see the [Decorator Pattern Migration Guide](docs/guides/DECORATOR_MIGRATION.md#deprecation-timeline-and-legacy-patterns) for migration scenarios. Manual nesting is deprecated in favor of `writer_builder` and will be discouraged in a future major release.
 
 ### Installation
 
 **Using vcpkg**:
 ```bash
-# Install with the default feature set (no optional third-party dependencies)
+# Install with the default feature set via kcenon/vcpkg-registry
 vcpkg install kcenon-logger-system
 
-# Install with benchmarks (includes spdlog for comparison)
-vcpkg install kcenon-logger-system[benchmarks]
-
-# Install with OpenTelemetry integration
+# Optional features (see vcpkg.json for supported features)
 vcpkg install kcenon-logger-system[otlp]
-
-# Install with encryption support
-vcpkg install kcenon-logger-system[encryption]
 ```
 
-> **Note**: Ecosystem dependencies (common_system, thread_system) are not yet registered in vcpkg. Until then, use the CMake build with local clones. See [Building with Dependencies](#building-with-dependencies).
+> **Note**: Ecosystem dependencies (`kcenon-common-system`, `kcenon-thread-system`) are available through `kcenon/vcpkg-registry`. You can also build with local clones using CMake. See [Building with Dependencies](#building-with-dependencies).
 
 **Using CMake**:
 ```bash
@@ -309,13 +303,12 @@ cmake --build build
 - **Rotating File Writer**: Size/time-based rotation with compression
 - **Network Writer**: TCP/UDP remote logging
 - **Critical Writer**: Synchronous logging for critical messages
-- **Hybrid Writer**: Automatic async/sync switching based on log level
 - **Encrypted Writer**: AES-256-GCM encrypted log storage
-- **OTLP Writer**: OpenTelemetry Protocol export for observability (v3.0.0)
+- **OTLP Writer**: OpenTelemetry Protocol export for observability
 
 [📚 Detailed Writer Documentation →](docs/FEATURES.md#writer-types)
 
-### OpenTelemetry Integration (v3.0.0)
+### OpenTelemetry Integration
 - **Trace Correlation**: Automatic trace_id/span_id in logs
 - **OTLP Export**: HTTP and gRPC transport protocols
 - **Batch Export**: Efficient network utilization
@@ -324,7 +317,7 @@ cmake --build build
 
 [🔭 OpenTelemetry Guide →](docs/guides/OPENTELEMETRY.md)
 
-### Security Features (v3.0.0)
+### Security Features
 - **Secure Key Storage**: RAII-based encryption key management with automatic cleanup
 - **Encrypted Writer**: AES-256-GCM encrypted log storage with per-entry IV rotation
 - **Path Validation**: Protection against path traversal attacks
@@ -334,7 +327,7 @@ cmake --build build
 
 [🔒 Complete Security Guide →](docs/FEATURES.md#security-features)
 
-### Structured Logging (v3.1.0)
+### Structured Logging
 - **Fluent Builder API**: Chain field additions with `.field("key", value).emit()`
 - **Type-safe Fields**: Support for string, int64, double, and boolean values
 - **Context Fields**: Persistent fields automatically included in all logs
@@ -416,7 +409,7 @@ logger->info_structured()
 │ • Rotating   │ │ • Function   │ │ • Logfmt     │
 │ • Network    │ │ • Composite  │ │ • Custom     │
 │ • Critical   │ │              │ │              │
-│ • Hybrid     │ │              │ │              │
+│ • OTLP       │ │              │ │              │
 └──────────────┘ └──────────────┘ └──────────────┘
 ```
 
@@ -463,10 +456,10 @@ Part of a modular C++ ecosystem with clean interface boundaries:
 - **[common_system](https://github.com/kcenon/common_system)**: Core interfaces (ILogger, IMonitor, Result<T>) with C++20 Concepts support
 
 **Optional**:
-- **[thread_system](https://github.com/kcenon/thread_system)**: Enhanced threading primitives (optional since v3.1.0)
+- **[thread_system](https://github.com/kcenon/thread_system)**: Enhanced threading primitives (optional)
 - **[monitoring_system](https://github.com/kcenon/monitoring_system)**: Metrics and health monitoring
 
-> **Note**: Since v3.1.0, `thread_system` is optional. The logger system uses a standalone std::jthread implementation by default. For advanced async processing, enable thread_system integration with `-DLOGGER_USE_THREAD_SYSTEM=ON` (see Issue #224).
+> **Note**: `thread_system` is optional. The logger system uses a standalone std::jthread implementation by default. For advanced async processing, enable thread_system integration with `-DLOGGER_USE_THREAD_SYSTEM=ON` (see Issue #224).
 
 ### Integration Pattern
 
@@ -723,7 +716,7 @@ ctest --output-on-failure
 
 ### CI/CD Status
 
-All pipelines green:
+Latest `ci.yml` run is green; see the badges above for current status:
 - ✅ Multi-platform builds (Ubuntu, macOS, Windows)
 - ✅ Sanitizers (Thread, Address, UB)
 - ✅ Performance benchmarks
@@ -761,7 +754,6 @@ We welcome contributions! Please see our [Contributing Guide](docs/contributing/
 ## Support
 
 - **Issues**: [GitHub Issues](https://github.com/kcenon/logger_system/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/kcenon/logger_system/discussions)
 - **Email**: kcenon@naver.com
 
 ---
