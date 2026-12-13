@@ -43,3 +43,8 @@ include(cmake/examples.cmake)       # 8. examples/samples subdirectory wiring
 if(BUILD_BENCHMARKS)
     add_subdirectory(benchmarks)
 endif()
+
+option(BUILD_FUZZERS "Build libFuzzer targets (requires Clang)" OFF)
+if(BUILD_FUZZERS)
+    add_subdirectory(fuzz)
+endif()

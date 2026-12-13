@@ -102,25 +102,26 @@ log_entry deserialize(const std::uint8_t* data, std::size_t size) {
         }
     }
 
-    log_entry entry{};
-    entry.timestamp = std::chrono::system_clock::time_point{};
-
     const auto field = [&](std::size_t idx) -> std::string_view {
         return idx < fields.size() ? fields[idx] : std::string_view{};
     };
 
-    entry.level = parse_level(parse_int(field(0)));
-    entry.line = parse_int(field(1));
-    entry.logger_name = std::string(field(2));
-    entry.message = std::string(field(3));
-
+    const auto lvl = parse_level(parse_int(field(0)));
+    const int line = parse_int(field(1));
+    const std::string_view category_sv = field(2);
+    const std::string msg(field(3));
     const std::string_view file_sv = field(4);
-    if (!file_sv.empty()) {
-        entry.file = std::string(file_sv);
-    }
     const std::string_view function_sv = field(5);
-    if (!function_sv.empty()) {
-        entry.function = std::string(function_sv);
+
+    const auto epoch = std::chrono::system_clock::time_point{};
+    log_entry entry =
+        (!file_sv.empty() || !function_sv.empty() || line != 0)
+            ? log_entry(lvl, msg, std::string(file_sv), line,
+                        std::string(function_sv), epoch)
+            : log_entry(lvl, msg, epoch);
+
+    if (!category_sv.empty()) {
+        entry.category.emplace(category_sv);
     }
 
     return entry;
@@ -145,27 +146,41 @@ void append_escaped(std::string& out, std::string_view in) {
 
 // Serialize a log_entry to a single structured line.
 std::string serialize(const log_entry& entry) {
+    const std::string_view msg_sv(entry.message.data(), entry.message.size());
+    const std::string_view cat_sv =
+        entry.category.has_value()
+            ? std::string_view(entry.category->data(), entry.category->size())
+            : std::string_view{};
+
     std::string out;
-    out.reserve(entry.message.size() + entry.logger_name.size() + 64);
+    out.reserve(msg_sv.size() + cat_sv.size() + 64);
 
     out += "level=";
     out += std::to_string(static_cast<int>(entry.level));
-    out += " line=";
-    out += std::to_string(entry.line);
-    out += " logger=\"";
-    append_escaped(out, entry.logger_name);
-    out += "\" msg=\"";
-    append_escaped(out, entry.message);
-    out += '"';
-    if (entry.file.has_value()) {
-        out += " file=\"";
-        append_escaped(out, *entry.file);
-        out += '"';
+    if (entry.location.has_value()) {
+        out += " line=";
+        out += std::to_string(entry.location->line);
     }
-    if (entry.function.has_value()) {
-        out += " func=\"";
-        append_escaped(out, *entry.function);
-        out += '"';
+    out += " logger=\"";
+    append_escaped(out, cat_sv);
+    out += "\" msg=\"";
+    append_escaped(out, msg_sv);
+    out += '"';
+    if (entry.location.has_value()) {
+        const std::string_view file_sv(entry.location->file.data(),
+                                       entry.location->file.size());
+        if (!file_sv.empty()) {
+            out += " file=\"";
+            append_escaped(out, file_sv);
+            out += '"';
+        }
+        const std::string_view func_sv(entry.location->function.data(),
+                                       entry.location->function.size());
+        if (!func_sv.empty()) {
+            out += " func=\"";
+            append_escaped(out, func_sv);
+            out += '"';
+        }
     }
     return out;
 }
