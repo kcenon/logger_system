@@ -1,6 +1,11 @@
 name: Fuzzing
 
 on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/fuzzing.yml'
+      - 'fuzz/**'
   schedule:
     # Weekly, Mondays at 06:17 UTC.
     - cron: '17 6 * * 1'
@@ -22,11 +27,22 @@ jobs:
   libfuzzer:
     name: libFuzzer (ASan)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: logger_system
     steps:
-      - name: Checkout code
+      - name: Checkout logger_system
         uses: actions/checkout@v7
         with:
+          path: logger_system
           submodules: recursive
+
+      - name: Checkout common_system dependency
+        uses: actions/checkout@v7
+        with:
+          repository: kcenon/common_system
+          ref: main
+          path: common_system
 
       - name: Install dependencies
         run: |
@@ -39,6 +55,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Debug \
             -DBUILD_TESTS=OFF \
             -DBUILD_FUZZERS=ON \
+            -DFETCHCONTENT_SOURCE_DIR_COMMONSYSTEM="${{ github.workspace }}/common_system" \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++
 
@@ -47,7 +64,7 @@ jobs:
 
       - name: Run log_entry_fuzzer
         env:
-          MAX_TOTAL_TIME: ${{ github.event.inputs.max_total_time || '300' }}
+          MAX_TOTAL_TIME: ${{ github.event_name == 'pull_request' && '15' || github.event.inputs.max_total_time || '300' }}
         run: |
           ./build/fuzz/log_entry_fuzzer \
             -max_total_time="${MAX_TOTAL_TIME}" \
@@ -60,7 +77,7 @@ jobs:
         with:
           name: fuzz-crashes
           path: |
-            crash-*
-            leak-*
-            timeout-*
+            logger_system/crash-*
+            logger_system/leak-*
+            logger_system/timeout-*
           if-no-files-found: ignore
