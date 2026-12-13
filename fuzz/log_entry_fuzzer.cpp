@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <string_view>
 
@@ -38,6 +39,15 @@ bool verify_json_object(std::string_view out) noexcept {
         if (!in_string) {
             if (uc == '"') {
                 in_string = true;
+            } else if ((uc >= 'a' && uc <= 'z') || (uc >= 'A' && uc <= 'Z')) {
+                // Only valid bare JSON keywords outside strings are true, false, null.
+                if (out.substr(i, 4) == "true" || out.substr(i, 4) == "null") {
+                    i += 3;
+                } else if (out.substr(i, 5) == "false") {
+                    i += 4;
+                } else {
+                    return false;
+                }
             }
             continue;
         }
@@ -195,6 +205,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (!field_key.empty()) {
         entry.fields.emplace();
         (*entry.fields)[field_key] = field_val;
+        (*entry.fields)["int_field"] = static_cast<std::int64_t>(line) - 2048;
+        (*entry.fields)["bool_field"] = pretty;
+        const std::uint8_t num_mode = flags & 0x07u;
+        double dval = static_cast<double>(line) * 0.125;
+        if (num_mode == 5u) {
+            dval = std::numeric_limits<double>::quiet_NaN();
+        } else if (num_mode == 6u) {
+            dval = std::numeric_limits<double>::infinity();
+        } else if (num_mode == 7u) {
+            dval = -std::numeric_limits<double>::infinity();
+        }
+        (*entry.fields)["double_field"] = dval;
     }
 
     format_options opts{};
