@@ -19,7 +19,7 @@ if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     return()
 endif()
 
-set(FUZZER_FLAGS -fsanitize=fuzzer,address -g -O1 -fno-omit-frame-pointer)
+set(FUZZER_FLAGS -fsanitize=fuzzer,address,undefined -g -O1 -fno-omit-frame-pointer)
 
 add_executable(log_entry_fuzzer log_entry_fuzzer.cpp)
 
