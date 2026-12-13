@@ -15,10 +15,93 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 
 namespace {
+
+bool is_hex_digit(char c) noexcept {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+// Structural JSON object oracle: verifies outer braces, balanced quotes,
+// valid JSON escape sequences, and absence of raw control chars (< 0x20)
+// inside JSON string literals.
+bool verify_json_object(std::string_view out) noexcept {
+    if (out.size() < 2 || out.front() != '{' || out.back() != '}') {
+        return false;
+    }
+    bool in_string = false;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const unsigned char uc = static_cast<unsigned char>(out[i]);
+        if (!in_string) {
+            if (uc == '"') {
+                in_string = true;
+            }
+            continue;
+        }
+        if (uc < 0x20u) {
+            return false;
+        }
+        if (uc == '"') {
+            in_string = false;
+            continue;
+        }
+        if (uc == '\\') {
+            if (i + 1 >= out.size()) {
+                return false;
+            }
+            const char esc = out[++i];
+            if (esc == '"' || esc == '\\' || esc == '/' || esc == 'b' ||
+                esc == 'f' || esc == 'n' || esc == 'r' || esc == 't') {
+                continue;
+            }
+            if (esc == 'u') {
+                if (i + 4 >= out.size()) {
+                    return false;
+                }
+                for (std::size_t k = 1; k <= 4; ++k) {
+                    if (!is_hex_digit(out[i + k])) {
+                        return false;
+                    }
+                }
+                i += 4;
+                continue;
+            }
+            return false;
+        }
+    }
+    return !in_string;
+}
+
+// Structural logfmt single-line oracle: verifies no unescaped CR/LF line breaks
+// and balanced quoted values.
+bool verify_logfmt_line(std::string_view out) noexcept {
+    if (out.empty()) {
+        return false;
+    }
+    bool in_quotes = false;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const char c = out[i];
+        if (c == '\n' || c == '\r') {
+            return false;
+        }
+        if (in_quotes) {
+            if (c == '\\') {
+                if (i + 1 >= out.size()) {
+                    return false;
+                }
+                ++i;
+            } else if (c == '"') {
+                in_quotes = false;
+            }
+        } else if (c == '"') {
+            in_quotes = true;
+        }
+    }
+    return !in_quotes;
+}
 
 using ::kcenon::logger::format_options;
 using ::kcenon::logger::json_formatter;
@@ -122,10 +205,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     opts.use_colors = false;
 
     json_formatter jf(opts);
-    volatile std::size_t sink = jf.format(entry).size();
+    const std::string json_out = jf.format(entry);
+    if (!verify_json_object(json_out)) {
+        std::abort();
+    }
+    volatile std::size_t sink = json_out.size();
 
     logfmt_formatter lf(opts);
-    sink += lf.format(entry).size();
+    const std::string logfmt_out = lf.format(entry);
+    if (!verify_logfmt_line(logfmt_out)) {
+        std::abort();
+    }
+    sink += logfmt_out.size();
 
     timestamp_formatter tsf(opts);
     sink += tsf.format(entry).size();
