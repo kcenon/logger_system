@@ -13,7 +13,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         submodules: recursive
 
@@ -27,7 +27,7 @@ jobs:
         # GTest is now fetched via CMake FetchContent
 
     - name: Checkout common_system (required dependency)
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: kcenon/common_system
         ref: main
@@ -134,7 +134,7 @@ jobs:
         exit $FAIL
 
     - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v6
+      uses: codecov/codecov-action@v7
       with:
         files: ./build/coverage_filtered.info
         flags: unittests
