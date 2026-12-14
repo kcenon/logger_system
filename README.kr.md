@@ -9,6 +9,8 @@
 
 # Logger System
 
+**Status: active** | **최신 공개 릴리스:** [v0.1.3](https://github.com/kcenon/logger_system/releases/tag/v0.1.3) (`1.0.0` 버전 준비 중, 미태그)
+
 > **Language:** [English](README.md) | **한국어**
 
 ## 목차
@@ -47,7 +49,7 @@
 
 ## 프로젝트 레이아웃
 
-`logger_system`은 [kcenon 생태계 레이아웃 표준](https://github.com/kcenon/common_system/blob/develop/docs/kcenon-system-layout.md) (v1.1)을 따르며, 해당 컨벤션의 참조 예시 역할을 합니다. 모든 kcenon 시스템이 공유하는 정규 디렉터리 구조, CMake 타겟 네이밍, 시스템 간 통합 규칙은 해당 문서를 참조하세요.
+`logger_system`은 [kcenon 생태계 레이아웃 표준](https://github.com/kcenon/common_system/blob/main/docs/kcenon-system-layout.md) (v1.1)을 따르며, 해당 컨벤션의 참조 예시 역할을 합니다. 모든 kcenon 시스템이 공유하는 정규 디렉터리 구조, CMake 타겟 네이밍, 시스템 간 통합 규칙은 해당 문서를 참조하세요.
 
 ---
 
@@ -436,24 +438,69 @@ logger->info_structured()
 
 ### 생태계 의존성 맵
 
+실선 화살표 = 필수 생태계 의존성; 점선 화살표 = 선택적 또는 통합 모드 의존성.
+
 ```mermaid
 graph TD
-    A[common_system] --> B[thread_system]
-    A --> C[container_system]
-    B --> D[logger_system]
-    B --> E[monitoring_system]
-    D --> F[database_system]
-    E --> F
-    F --> G[network_system]
-    G --> H[pacs_system]
+    common["Tier 0: common_system"]
+    thread["Tier 1: thread_system"]
+    container["Tier 1: container_system"]
+    logger["Tier 2: logger_system"]
+    monitoring["Tier 3: monitoring_system"]
+    database["Tier 3: database_system"]
+    network["Tier 4: network_system (Zero-Asio)"]
+    messaging["Tier 5: messaging_system (experimental)"]
+    file_trans["Tier 5: file_trans_system"]
+    pacs["Tier 5: pacs_system"]
+    bridge["Tier 6: pacs_bridge"]
+    viewer["Tier 6: dicom_viewer"]
 
-    style D fill:#f9f,stroke:#333,stroke-width:3px
+    thread --> common
+    container --> common
+    logger --> common
+    logger -.-> thread
+    monitoring --> common
+    monitoring --> thread
+    monitoring -.-> logger
+    monitoring -.-> network
+    database --> common
+    database -.-> thread
+    database -.-> container
+    database -.-> logger
+    database -.-> monitoring
+    network --> common
+    network --> thread
+    messaging --> common
+    messaging --> thread
+    messaging --> container
+    messaging -.-> network
+    messaging -.-> logger
+    messaging -.-> monitoring
+    messaging -.-> database
+    file_trans --> common
+    file_trans --> thread
+    file_trans --> container
+    file_trans --> network
+    file_trans -.-> logger
+    pacs --> common
+    pacs --> thread
+    pacs --> container
+    pacs --> logger
+    pacs --> network
+    pacs -.-> database
+    pacs -.-> monitoring
+    bridge -.-> pacs
+    bridge -.-> messaging
+    bridge -.-> network
+    viewer --> pacs
 ```
 
 > **생태계 참조**:
-> [common_system](https://github.com/kcenon/common_system) — Tier 0: ILogger 인터페이스 및 Result&lt;T&gt; 패턴
-> [thread_system](https://github.com/kcenon/thread_system) — Tier 1: 비동기 로그 처리를 위한 스레드 풀 (선택)
-> [monitoring_system](https://github.com/kcenon/monitoring_system) — Tier 3: 메트릭 및 헬스 모니터링 (선택)
+> - [common_system](https://github.com/kcenon/common_system) — Tier 0: `ILogger` 인터페이스 및 `Result<T>` 패턴 (필수 의존성)
+> - [thread_system](https://github.com/kcenon/thread_system) — Tier 1: 비동기 로그 처리를 위한 스레드 풀 (선택적 의존성, `LOGGER_USE_THREAD_SYSTEM`)
+> - 필수 소비자: [pacs_system](https://github.com/kcenon/pacs_system), [pacs_bridge](https://github.com/kcenon/pacs_bridge) (통합 모드), [dicom_viewer](https://github.com/kcenon/dicom_viewer) (전이)
+> - 선택적 소비자: [monitoring_system](https://github.com/kcenon/monitoring_system), [database_system](https://github.com/kcenon/database_system), [messaging_system](https://github.com/kcenon/messaging_system), [file_trans_system](https://github.com/kcenon/file_trans_system) (기본 ON)
+> - 생태계 전체 문서: [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) | [kcenon 생태계 개요](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md)
 
 깔끔한 인터페이스 경계를 갖춘 모듈식 C++ 생태계의 일부입니다:
 
@@ -463,8 +510,7 @@ graph TD
 - **[common_system](https://github.com/kcenon/common_system)**: C++20 Concepts 지원을 갖춘 코어 인터페이스 (ILogger, IMonitor, Result<T>)
 
 **선택**:
-- **[thread_system](https://github.com/kcenon/thread_system)**: 향상된 스레딩 프리미티브 (v3.1.0부터 선택)
-- **[monitoring_system](https://github.com/kcenon/monitoring_system)**: 메트릭 및 헬스 모니터링
+- **[thread_system](https://github.com/kcenon/thread_system)**: 향상된 스레딩 프리미티브 (선택, `-DLOGGER_USE_THREAD_SYSTEM=ON`으로 활성화)
 
 > **참고**: v3.1.0부터 `thread_system`은 선택 사항입니다. logger system은 기본적으로 독립형 std::jthread 구현을 사용합니다. 고급 비동기 처리를 위해서는 `-DLOGGER_USE_THREAD_SYSTEM=ON`으로 thread_system 통합을 활성화하세요 (Issue #224 참조).
 
@@ -498,7 +544,7 @@ int main() {
 - DI 패턴을 통한 런타임 컴포넌트 주입
 - 깔끔한 관심사 분리
 
-[🔗 생태계 통합 가이드 →](docs/guides/INTEGRATION.md)
+[🌐 생태계 통합 문서 →](docs/ECOSYSTEM.md) | [🔗 통합 가이드 →](docs/guides/INTEGRATION.md) | [kcenon 생태계 개요 →](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md)
 
 ---
 
