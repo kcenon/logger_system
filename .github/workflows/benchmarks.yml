@@ -11,9 +11,6 @@ on:
         description: 'Save as baseline'
         required: false
         default: 'false'
-  schedule:
-    # Run daily at 2 AM UTC
-    - cron: '0 2 * * *'
 
 permissions:
   contents: read
@@ -28,27 +25,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-14]
+        os: [ubuntu-22.04, macos-15]
         # Ubuntu uses GCC 13 for std::format+std::jthread, macOS uses Clang
         compiler: [gcc]
         build_type: [Release]
 
     steps:
     - name: Checkout logger_system
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0  # Full history for comparison
         path: logger_system
 
     - name: Checkout common_system
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: kcenon/common_system
         ref: main
         path: common_system
 
     - name: Checkout thread_system
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         repository: kcenon/thread_system
         ref: main
@@ -221,7 +218,7 @@ jobs:
     - name: Post PR comment
       if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-22.04'
       continue-on-error: true  # Don't fail workflow if comment fails
-      uses: actions/github-script@v8
+      uses: actions/github-script@v9
       with:
         script: |
           const fs = require('fs');
@@ -243,19 +240,6 @@ jobs:
               console.log('This is non-fatal - benchmark results are in step summary');
             }
           }
-
-    - name: Commit performance updates
-      if: matrix.os == 'ubuntu-22.04' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      uses: stefanzweifel/git-auto-commit-action@v7
-      with:
-        repository: logger_system
-        commit_message: "chore: update performance metrics [skip ci]"
-        file_pattern: |
-          README.md
-          docs/performance/**
-          benchmarks/results/**
-        commit_user_name: github-actions[bot]
-        commit_user_email: github-actions[bot]@users.noreply.github.com
 
     - name: Save baseline (if requested)
       if: github.event.inputs.save_baseline == 'true' && github.ref == 'refs/heads/main'
@@ -312,7 +296,7 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
 
     - name: Download all artifacts
       uses: actions/download-artifact@v8

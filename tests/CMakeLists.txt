@@ -63,6 +63,21 @@ set_target_properties(logger_thread_safety_test PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
+# Resilience and fault-injection tests (backpressure + sink failure isolation)
+add_executable(logger_resilience_test resilience_test.cpp)
+
+if(TARGET GTest::gtest_main)
+    target_link_libraries(logger_resilience_test PRIVATE logger_system GTest::gtest_main)
+else()
+    target_link_libraries(logger_resilience_test PRIVATE logger_system gtest_main)
+endif()
+
+add_test(NAME logger_resilience_test COMMAND logger_resilience_test)
+set_tests_properties(logger_resilience_test PROPERTIES TIMEOUT 60)
+set_target_properties(logger_resilience_test PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+
 # Log sampling tests (Issue #282)
 add_executable(logger_sampling_test log_sampling_test.cpp)
 

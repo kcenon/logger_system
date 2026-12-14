@@ -4,7 +4,7 @@
 
 High-performance C++20 asynchronous logging framework for multithreaded applications.
 Modular, interface-driven architecture with pluggable components via the Decorator pattern.
-Targets 4M+ msg/s throughput with sub-microsecond latency.
+See `docs/BENCHMARKS.md` for reproducible throughput and latency measurements.
 
 ## Architecture
 
@@ -12,8 +12,9 @@ Targets 4M+ msg/s throughput with sub-microsecond latency.
 include/kcenon/logger/
   core/          - Logger, logger_builder, logger_config, metrics, structured_log_builder
   interfaces/    - log_writer_interface, log_filter_interface, log_formatter_interface
-  writers/       - 17 writer implementations (console, file, rotating_file, async,
-                   buffered, batch, encrypted, otlp, network, critical, hybrid, etc.)
+  writers/       - Writer implementations (console, file, rotating_file, async,
+                   buffered, batch, encrypted, otlp, network, critical, filtered,
+                   formatted, composite, thread_safe)
   builders/      - writer_builder (fluent API for decorator composition)
   backends/      - standalone_backend, integration_backend, monitoring_backend
   formatters/    - Log formatter implementations
@@ -86,9 +87,9 @@ Consumed by higher-tier projects needing structured logging.
 
 ## Known Constraints
 
-- C++20 required (GCC 11+, Clang 14+, MSVC 2022+, Apple Clang 14+)
+- C++20 with `std::format` required (GCC 13+, Clang 14+, Apple Clang 15+, MSVC 19.29+ / VS 2019 16.10+)
 - MinGW: Tests and benchmarks disabled
 - UWP/Xbox unsupported
-- thread_system is optional since v3.1.0; standalone `std::jthread` is default
+- `thread_system` is optional (`LOGGER_USE_THREAD_SYSTEM=OFF`); standalone `std::jthread` is default
 - C++20 modules experimental (CMake 3.28+, Clang 16+/GCC 14+)
 - Manual decorator nesting deprecated in favor of `writer_builder`

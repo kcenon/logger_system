@@ -8,6 +8,7 @@
 #include "../interfaces/log_formatter_interface.h"
 #include "../utils/time_utils.h"
 #include "../utils/string_utils.h"
+#include <cmath>
 #include <sstream>
 #include <iomanip>
 #include <type_traits>
@@ -210,7 +211,11 @@ private:
             } else if constexpr (std::is_same_v<T, int64_t>) {
                 oss << v;
             } else if constexpr (std::is_same_v<T, double>) {
-                oss << std::fixed << std::setprecision(6) << v;
+                if (!std::isfinite(v)) {
+                    oss << "null";
+                } else {
+                    oss << std::fixed << std::setprecision(6) << v;
+                }
             } else {
                 oss << v;
             }

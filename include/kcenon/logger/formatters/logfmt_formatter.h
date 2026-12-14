@@ -218,7 +218,7 @@ private:
         std::string result;
         result.reserve(key.size());
         for (char c : key) {
-            if (c == ' ' || c == '=' || c == '"' || c == '\n' || c == '\t') {
+            if (c == ' ' || c == '=' || c == '"' || c == '\n' || c == '\r' || c == '\t') {
                 result += '_';
             } else {
                 result += c;
