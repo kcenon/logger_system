@@ -35,10 +35,31 @@
 |--------|------|------|------|
 | C++20 컴파일러 | GCC 13+ / Clang 14+ / Apple Clang 15+ / MSVC 19.29+ (VS 2019 16.10+ / VS 2022) | 예 | `cmake/compiler.cmake`에서 `std::format` 검증 |
 | CMake | 3.20+ | 예 | C++20 모듈 빌드 시 3.28+ |
-| [common_system](https://github.com/kcenon/common_system) | latest | 예 | 필수 (`ILogger`, `Result<T>`, concepts) |
-| OpenSSL | 3.x | 선택 | `LOGGER_USE_ENCRYPTION=ON`(기본값) 시 필요 |
-| [thread_system](https://github.com/kcenon/thread_system) | latest | 선택 | 선택적 비동기 스레드 풀 백엔드 |
-| opentelemetry-cpp | 1.14+ | 선택 | `LOGGER_ENABLE_OTLP=ON` 시 필요 |
+| [common_system](https://github.com/kcenon/common_system) (`kcenon-common-system`) | 1.0.0 | 예 | 유일한 필수 프로덕션 의존성 (`ILogger`, `Result<T>`, concepts) |
+
+> **참고**: 기본 vcpkg 빌드의 유일한 필수 프로덕션 의존성은 `kcenon-common-system`입니다(필수 서드파티 프로덕션 의존성 없음). 전체 목록은 [docs/SOUP.md](docs/SOUP.md) 및 [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY)를 참조하세요.
+
+#### 선택 기능 의존성
+
+| 기능 | 서드파티 의존성 | 용도 |
+|------|-----------------|------|
+| `encryption` | OpenSSL | AES-256-GCM 암호화 로그 라이터 |
+| `otlp` | OpenTelemetry C++ SDK, gRPC, Protocol Buffers | OTLP 텔레메트리 내보내기 |
+| `benchmarks` | spdlog | 비교 로깅 벤치마크 타깃 |
+| `thread-system` | `kcenon-thread-system` | 선택적 `thread_system` 비동기 실행기 백엔드 |
+
+#### 개발 및 벤치마크 의존성
+
+| 구분 | 의존성 | 용도 |
+|------|--------|------|
+| 테스트 전용 | Google Test | 유닛 및 통합 테스트 스위트 |
+| 벤치마크 전용 | Google Benchmark | 성능 벤치마크 스위트 |
+
+#### 의존성 흐름
+
+```text
+logger_system -> common_system (필수), thread_system (선택)
+```
 
 ### vcpkg 설치
 

@@ -35,10 +35,31 @@ Benchmark suites, methodology, and measured throughput/latency figures are maint
 |------------|---------|----------|-------|
 | C++20 Compiler | GCC 13+ / Clang 14+ / Apple Clang 15+ / MSVC 19.29+ (VS 2019 16.10+ / VS 2022) | Yes | `std::format` enforced by `cmake/compiler.cmake` |
 | CMake | 3.20+ | Yes | 3.28+ for C++20 modules |
-| [common_system](https://github.com/kcenon/common_system) | latest | Yes | Required (`ILogger`, `Result<T>`, concepts) |
-| OpenSSL | 3.x | Optional | Required when `LOGGER_USE_ENCRYPTION=ON` (default) |
-| [thread_system](https://github.com/kcenon/thread_system) | latest | Optional | Optional async thread pool backend |
-| opentelemetry-cpp | 1.14+ | Optional | Required when `LOGGER_ENABLE_OTLP=ON` |
+| [common_system](https://github.com/kcenon/common_system) (`kcenon-common-system`) | 1.0.0 | Yes | Only required production dependency (`ILogger`, `Result<T>`, concepts) |
+
+> **Note**: `kcenon-common-system` is the only required production dependency (no required third-party production dependencies in the default vcpkg build). See [docs/SOUP.md](docs/SOUP.md) and [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY) for the dependency inventory.
+
+#### Optional Feature Dependencies
+
+| Feature | Third-Party Dependencies | Purpose |
+|---------|--------------------------|---------|
+| `encryption` | OpenSSL | AES-256-GCM encrypted log writer |
+| `otlp` | OpenTelemetry C++ SDK, gRPC, Protocol Buffers | OTLP telemetry export |
+| `benchmarks` | spdlog | Comparative logging benchmark target |
+| `thread-system` | `kcenon-thread-system` | Optional `thread_system` async executor backend |
+
+#### Development and Benchmark Dependencies
+
+| Category | Dependencies | Purpose |
+|----------|--------------|---------|
+| Test-only | Google Test | Unit and integration test suites |
+| Benchmark-only | Google Benchmark | Performance benchmark suites |
+
+#### Dependency Flow
+
+```text
+logger_system -> common_system (required), thread_system (optional)
+```
 
 ### Installation via vcpkg
 
