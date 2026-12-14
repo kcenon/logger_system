@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add backpressure and sink-fault resilience tests and diagnostic soak CI workflow with blocking scheduled mode ([#677](https://github.com/kcenon/logger_system/pull/677), [#681](https://github.com/kcenon/logger_system/pull/681)).
+- Fuzz real production JSON and logfmt formatters with ASan+UBSan and structural oracles, sanitize CR in logfmt keys, and serialize non-finite doubles as JSON `null` ([#680](https://github.com/kcenon/logger_system/pull/680), [#682](https://github.com/kcenon/logger_system/pull/682), [#683](https://github.com/kcenon/logger_system/pull/683)).
+
 ### Changed
 
+- Synchronize ecosystem integration documentation and 14-repository dependency graph ([#687](https://github.com/kcenon/logger_system/pull/687)).
+- Fix weekly fuzzing checkout and unschedule daily benchmarks ([#654](https://github.com/kcenon/logger_system/issues/654), [#679](https://github.com/kcenon/logger_system/pull/679)).
+- Remove phantom Hybrid Writer and stale v3.x/v5.0.0 markers from README ([#656](https://github.com/kcenon/logger_system/issues/656), [#678](https://github.com/kcenon/logger_system/pull/678)).
 - Unify cross-system integration test location under `integration_tests/`: relocate `monitoring_integration_test.cpp` to `integration_tests/scenarios/`, remove the superseded simulated `tests/integration/thread_system_integration_test.cpp`, and drop the now-empty `tests/integration/` directory ([#642](https://github.com/kcenon/logger_system/issues/642))
 - Relocate the stray root `test_backend.cpp` smoke demo into `examples/backend_integration_example.cpp` and wire it into the samples build ([#642](https://github.com/kcenon/logger_system/issues/642))
 
