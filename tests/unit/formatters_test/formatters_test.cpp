@@ -401,6 +401,26 @@ TEST_F(TemplateFormatterTest, OtelPlaceholders) {
     EXPECT_EQ(result, "0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331");
 }
 
+TEST_F(TemplateFormatterTest, WidthClampedToMaxFieldWidth) {
+    template_formatter fmt("{level:999999999}");
+    auto entry = make_simple_entry(log_level::info, "test");
+    auto result = fmt.format(entry);
+
+    EXPECT_EQ(result.size(), static_cast<std::size_t>(template_formatter::MAX_FIELD_WIDTH));
+    EXPECT_EQ(result.substr(0, 4), "INFO");
+}
+
+TEST_F(TemplateFormatterTest, InvalidWidthSpecifiersIgnored) {
+    auto entry = make_simple_entry(log_level::info, "test");
+
+    template_formatter baseline_ts("{timestamp}");
+    template_formatter malformed_ts("{timestamp:961368077a656}");
+    EXPECT_EQ(malformed_ts.format(entry), baseline_ts.format(entry));
+
+    template_formatter negative_lvl("{level:-10}");
+    EXPECT_EQ(negative_lvl.format(entry), "INFO");
+}
+
 // =============================================================================
 // Timestamp Formatter
 // =============================================================================
