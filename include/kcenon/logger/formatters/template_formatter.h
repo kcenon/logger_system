@@ -93,6 +93,11 @@ public:
         "[{timestamp}] [{level}] [{thread_id}] {message}";
 
     /**
+     * @brief Maximum field width accepted in placeholder width specifiers
+     */
+    static constexpr int MAX_FIELD_WIDTH = 1024;
+
+    /**
      * @brief Constructor with custom template
      * @param template_pattern Template string with placeholders
      * @param opts Initial format options
@@ -235,10 +240,24 @@ private:
             if (colon_pos != std::string::npos) {
                 std::string width_str = placeholder.substr(colon_pos + 1);
                 placeholder = placeholder.substr(0, colon_pos);
-                try {
-                    width = std::stoi(width_str);
-                } catch (...) {
-                    width = 0;
+                if (!width_str.empty()) {
+                    int parsed = 0;
+                    bool valid = true;
+                    for (char ch : width_str) {
+                        if (ch < '0' || ch > '9') {
+                            valid = false;
+                            break;
+                        }
+                        if (parsed < MAX_FIELD_WIDTH) {
+                            parsed = parsed * 10 + (ch - '0');
+                            if (parsed > MAX_FIELD_WIDTH) {
+                                parsed = MAX_FIELD_WIDTH;
+                            }
+                        }
+                    }
+                    if (valid) {
+                        width = parsed;
+                    }
                 }
             }
 
