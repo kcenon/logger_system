@@ -81,5 +81,6 @@ jobs:
           path: |
             logger_system/crash-*
             logger_system/leak-*
+            logger_system/oom-*
             logger_system/timeout-*
           if-no-files-found: ignore
