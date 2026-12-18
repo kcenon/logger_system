@@ -190,4 +190,4 @@ kcenon 에코시스템 저장소 레이아웃 표준(`include/kcenon/logger/`, `
 
 기여는 Pull Request로 환영하며, 가이드라인은 [docs/contributing/CONTRIBUTING.md](docs/contributing/CONTRIBUTING.md) 및 [GitHub Issues](https://github.com/kcenon/logger_system/issues)를 참조하세요.
 
-BSD 3-Clause License — 자세한 내용은 [LICENSE](LICENSE) 파일을 참조하세요.
+Apache-2.0 WITH LLVM-exception — 자세한 내용은 [LICENSE](LICENSE) 파일을 참조하세요.
