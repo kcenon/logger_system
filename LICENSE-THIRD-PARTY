@@ -1,7 +1,7 @@
 # Third-Party License Compliance
 
 This file documents third-party dependencies and their license compatibility
-with the project's BSD-3-Clause license.
+with the project's Apache-2.0 WITH LLVM-exception license.
 
 ## Default Build
 
@@ -10,11 +10,11 @@ with the project's BSD-3-Clause license.
 | Item               | Value                                          |
 |--------------------|--------------------------------------------- --|
 | Component          | kcenon-common-system                           |
-| License            | BSD-3-Clause                                   |
+| License            | Apache-2.0 WITH LLVM-exception                                   |
 | Pinned Version     | 0.2.0                                          |
 | Usage              | Core foundation library (Result<T>, ILogger)   |
 | Linking            | Static or dynamic                              |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## Optional Feature Dependencies
 
@@ -27,7 +27,7 @@ with the project's BSD-3-Clause license.
 | Pinned Version     | 3.3.0                                          |
 | Usage              | AES-256-GCM encrypted log writer               |
 | Linking            | Dynamic (shared library)                       |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## OpenTelemetry C++ SDK (`otlp` feature)
 
@@ -38,7 +38,7 @@ with the project's BSD-3-Clause license.
 | Pinned Version     | 1.14.2                                         |
 | Usage              | Distributed tracing and metrics via OTLP       |
 | Linking            | Dynamic                                        |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## Protocol Buffers (`otlp` feature)
 
@@ -49,7 +49,7 @@ with the project's BSD-3-Clause license.
 | Pinned Version     | 3.21.12                                        |
 | Usage              | Serialization for gRPC/OTLP                    |
 | Linking            | Dynamic                                        |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## gRPC (`otlp` feature)
 
@@ -60,7 +60,7 @@ with the project's BSD-3-Clause license.
 | Pinned Version     | 1.51.1                                         |
 | Usage              | OTLP gRPC transport                            |
 | Linking            | Dynamic                                        |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## spdlog (`benchmarks` feature)
 
@@ -70,18 +70,18 @@ with the project's BSD-3-Clause license.
 | License            | MIT                                            |
 | Pinned Version     | 1.13.0                                         |
 | Usage              | Benchmark comparison logging library           |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## kcenon-thread-system (`thread-system` feature)
 
 | Item               | Value                                          |
 |--------------------|--------------------------------------------- --|
 | Component          | kcenon-thread-system                           |
-| License            | BSD-3-Clause                                   |
+| License            | Apache-2.0 WITH LLVM-exception                                   |
 | Pinned Version     | 0.1.0                                          |
 | Usage              | Thread pool and async executor integration     |
 | Linking            | Static or dynamic                              |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## Development and Test Dependencies
 
@@ -93,7 +93,7 @@ with the project's BSD-3-Clause license.
 | License            | BSD-3-Clause                                   |
 | Pinned Version     | 1.14.0                                         |
 | Usage              | Unit tests and mocks                           |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## Google Benchmark (`benchmarks` feature)
 
@@ -103,18 +103,18 @@ with the project's BSD-3-Clause license.
 | License            | Apache-2.0                                     |
 | Pinned Version     | 1.8.3                                          |
 | Usage              | Performance benchmark framework                |
-| BSD-3 Compatible   | Yes                                            |
+| Project Compatible   | Yes                                            |
 
 ## Dependency Summary
 
-| Dependency          | License        | Type     | BSD-3 Compatible |
+| Dependency          | License        | Type     | Project Compatible |
 |---------------------|----------------|----------|------------------|
-| kcenon-common-system | BSD-3-Clause  | Required | Yes              |
+| kcenon-common-system | Apache-2.0 WITH LLVM-exception  | Required | Yes              |
 | OpenSSL             | Apache-2.0     | Optional | Yes              |
 | opentelemetry-cpp   | Apache-2.0     | Optional | Yes              |
 | protobuf            | BSD-3-Clause   | Optional | Yes              |
 | gRPC                | Apache-2.0     | Optional | Yes              |
 | spdlog              | MIT            | Optional | Yes              |
-| kcenon-thread-system | BSD-3-Clause  | Optional | Yes              |
+| kcenon-thread-system | Apache-2.0 WITH LLVM-exception  | Optional | Yes              |
 | GTest               | BSD-3-Clause   | Testing  | Yes              |
 | Google Benchmark    | Apache-2.0     | Testing  | Yes              |
