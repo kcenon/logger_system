@@ -173,7 +173,7 @@ logger_system/
 ├── 📄 STRUCTURE.md                  # Structure documentation
 ├── 📄 docs/performance/BASELINE.md  # Performance baselines
 ├── 📄 CHANGELOG.md                  # Version history
-├── 📄 LICENSE                       # BSD 3-Clause License
+├── 📄 LICENSE                       # Apache-2.0 WITH LLVM-exception
 └── 📄 .clang-format                 # Code formatting rules
 ```
 

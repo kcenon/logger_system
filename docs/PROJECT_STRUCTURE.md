@@ -130,7 +130,7 @@ logger_system/
 │       └── static-analysis.yml     # Static analysis
 ├── 📄 CMakeLists.txt               # Root build configuration
 ├── 📄 vcpkg.json                   # Dependencies manifest
-├── 📄 LICENSE                      # BSD 3-Clause License
+├── 📄 LICENSE                      # Apache-2.0 WITH LLVM-exception
 ├── 📄 README.md                    # Main documentation
 └── 📄 README.kr.md                 # Korean documentation
 ```
