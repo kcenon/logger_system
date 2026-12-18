@@ -190,4 +190,4 @@ Follows the kcenon ecosystem repository layout standard (`include/kcenon/logger/
 
 Contributions are welcome via Pull Request; see [docs/contributing/CONTRIBUTING.md](docs/contributing/CONTRIBUTING.md) and [GitHub Issues](https://github.com/kcenon/logger_system/issues).
 
-Licensed under the BSD 3-Clause License — see [LICENSE](LICENSE) for details.
+Licensed under the Apache-2.0 WITH LLVM-exception license — see [LICENSE](LICENSE) for details.

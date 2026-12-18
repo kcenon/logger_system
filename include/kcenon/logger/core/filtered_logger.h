@@ -1,4 +1,4 @@
-// BSD 3-Clause License
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 /**
  * @file filtered_logger.h

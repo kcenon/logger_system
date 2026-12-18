@@ -870,7 +870,7 @@ This implementation performs minimal flush only.
 
 ## License
 
-BSD 3-Clause License
+SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 Copyright (c) 2025, kcenon
 
 ---
