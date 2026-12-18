@@ -8,7 +8,7 @@ This document summarizes the GitHub Actions workflow improvements made to achiev
 ### 1. New Workflow Added
 - **dependency-security-scan.yml** (NEW)
   - Daily vulnerability scanning with Trivy
-  - License compatibility checking for BSD-3-Clause
+  - License compatibility checking for Apache-2.0 WITH LLVM-exception
   - Dependency graph integration
   - SARIF output to GitHub Security tab
   - Checks: fmt (MIT), spdlog (MIT), gtest (BSD-3-Clause)

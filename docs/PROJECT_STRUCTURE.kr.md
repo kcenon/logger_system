@@ -108,7 +108,7 @@ logger_system/
 │       └── static-analysis.yml     # 정적 분석
 ├── 📄 CMakeLists.txt               # 루트 빌드 설정
 ├── 📄 vcpkg.json                   # 의존성 매니페스트
-├── 📄 LICENSE                      # BSD 3-Clause 라이선스
+├── 📄 LICENSE                      # Apache-2.0 WITH LLVM-exception 라이선스
 ├── 📄 README.md                    # 메인 문서
 └── 📄 README.kr.md                 # 한국어 문서
 ```

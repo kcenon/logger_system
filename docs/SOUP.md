@@ -29,7 +29,7 @@ category: "PROJ"
 
 | ID | Name | Manufacturer | Version | License | Usage | Safety Class | Linking | Known Anomalies |
 |----|------|-------------|---------|---------|-------|-------------|---------|-----------------|
-| SOUP-P01 | [kcenon-common-system](https://github.com/kcenon/common_system) | kcenon | 0.2.0 | BSD-3-Clause | Core foundation library providing Result&lt;T&gt; pattern, ILogger interface, and common utilities | A | Static or dynamic | None known at pinned version |
+| SOUP-P01 | [kcenon-common-system](https://github.com/kcenon/common_system) | kcenon | 0.2.0 | Apache-2.0 WITH LLVM-exception | Core foundation library providing Result&lt;T&gt; pattern, ILogger interface, and common utilities | A | Static or dynamic | None known at pinned version |
 
 ---
 
@@ -42,7 +42,7 @@ category: "PROJ"
 | SOUP-003 | [gRPC](https://grpc.io/) | Google / CNCF | 1.60.0 | Apache-2.0 | High-performance RPC for OTLP telemetry export (`otlp` feature) | B | Dynamic | None |
 | SOUP-004 | [Protocol Buffers](https://protobuf.dev/) | Google | 4.25.1 | BSD-3-Clause | Serialization format for gRPC and telemetry (`otlp` feature) | B | Dynamic | None |
 | SOUP-005 | [spdlog](https://github.com/gabime/spdlog) | Gabi Melman | 1.15.3 | MIT | Fast C++ logging library for benchmark comparison (`benchmarks` feature) | A | Header-only or shared | None |
-| SOUP-006 | [kcenon-thread-system](https://github.com/kcenon/thread_system) | kcenon | 0.1.0 | BSD-3-Clause | Thread pool and async executor integration (`thread-system` feature) | A | Static or dynamic | None known at pinned version |
+| SOUP-006 | [kcenon-thread-system](https://github.com/kcenon/thread_system) | kcenon | 0.1.0 | Apache-2.0 WITH LLVM-exception | Thread pool and async executor integration (`thread-system` feature) | A | Static or dynamic | None known at pinned version |
 
 ---
 
@@ -104,7 +104,9 @@ When updating any SOUP dependency:
 | License | Count | Copyleft | Obligation |
 |---------|-------|----------|------------|
 | Apache-2.0 | 4 | No | Include license + NOTICE file |
+| Apache-2.0 WITH LLVM-exception | 2 | No | Include license + NOTICE + copyright notice (LLVM exception) |
+| Apache-2.0 WITH LLVM-exception | 2 | No | Include license + NOTICE + copyright notice (LLVM exception) |
 | BSD-3-Clause | 2 | No | Include copyright + no-endorsement clause |
 | MIT | 1 | No | Include copyright notice |
 
-> **No LGPL or copyleft dependencies** in logger_system. All licenses are permissive and BSD-3-Clause compatible.
+> **No LGPL or copyleft dependencies** in logger_system. All licenses are permissive and Apache-2.0 WITH LLVM-exception compatible.
