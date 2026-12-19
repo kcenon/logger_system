@@ -21,13 +21,15 @@
 #include "../impl/async/jthread_compat.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <queue>
+#include <optional>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -37,6 +39,118 @@ namespace kcenon::logger {
 
 // Type alias for log_level
 using log_level = common::interfaces::log_level;
+
+namespace {
+
+/**
+ * @brief Contiguous chunked bounded FIFO queue for log_entry storage.
+ *
+ * Uses 64-entry chunks with a small recycled chunk cache to stay L2-cache-friendly,
+ * avoid per-entry heap allocations performed by std::deque on libstdc++ when
+ * sizeof(log_entry) > 512, and avoid preallocating max_capacity slots upfront.
+ */
+class bounded_log_ring {
+public:
+    explicit bounded_log_ring(std::size_t max_cap)
+        : max_capacity_(max_cap) {}
+
+    ~bounded_log_ring() {
+        // Iteratively unwind chunk lists to avoid deep recursive destruction.
+        while (head_) {
+            auto next = std::move(head_->next);
+            head_ = std::move(next);
+        }
+        while (free_list_) {
+            auto next = std::move(free_list_->next);
+            free_list_ = std::move(next);
+        }
+    }
+
+    bounded_log_ring(const bounded_log_ring&) = delete;
+    bounded_log_ring& operator=(const bounded_log_ring&) = delete;
+
+    [[nodiscard]] bool empty() const noexcept { return count_ == 0; }
+    [[nodiscard]] std::size_t size() const noexcept { return count_; }
+    [[nodiscard]] bool full() const noexcept { return count_ >= max_capacity_; }
+
+    void push(log_entry&& entry) {
+        if (!tail_ || tail_->tail == kChunkCapacity) {
+            auto next_chunk = acquire_chunk();
+            if (!head_) {
+                head_ = std::move(next_chunk);
+                tail_ = head_.get();
+            } else {
+                tail_->next = std::move(next_chunk);
+                tail_ = tail_->next.get();
+            }
+        }
+        tail_->slots[tail_->tail++].emplace(std::move(entry));
+        ++count_;
+    }
+
+    [[nodiscard]] log_entry& front() noexcept {
+        return *head_->slots[head_->head];
+    }
+
+    void pop() noexcept {
+        head_->slots[head_->head++].reset();
+        --count_;
+        if (head_->head == head_->tail) {
+            if (head_.get() == tail_) {
+                // Keep the single chunk in place and reset indices when empty.
+                head_->head = 0;
+                head_->tail = 0;
+            } else {
+                auto finished = std::move(head_);
+                head_ = std::move(finished->next);
+                release_chunk(std::move(finished));
+            }
+        }
+    }
+
+private:
+    static constexpr std::size_t kChunkCapacity = 64;
+    static constexpr std::size_t kMaxCachedChunks = 4;
+
+    struct chunk {
+        std::array<std::optional<log_entry>, kChunkCapacity> slots{};
+        std::size_t head = 0;
+        std::size_t tail = 0;
+        std::unique_ptr<chunk> next;
+    };
+
+    std::unique_ptr<chunk> acquire_chunk() {
+        if (free_list_) {
+            auto c = std::move(free_list_);
+            free_list_ = std::move(c->next);
+            --free_count_;
+            c->head = 0;
+            c->tail = 0;
+            c->next.reset();
+            return c;
+        }
+        return std::make_unique<chunk>();
+    }
+
+    void release_chunk(std::unique_ptr<chunk> c) noexcept {
+        if (free_count_ < kMaxCachedChunks) {
+            c->head = 0;
+            c->tail = 0;
+            c->next = std::move(free_list_);
+            free_list_ = std::move(c);
+            ++free_count_;
+        }
+    }
+
+    std::unique_ptr<chunk> head_;
+    chunk* tail_ = nullptr;
+    std::unique_ptr<chunk> free_list_;
+    std::size_t free_count_ = 0;
+    std::size_t count_ = 0;
+    std::size_t max_capacity_ = 0;
+};
+
+} // namespace
 
 /**
  * @brief Shared state for log processing - survives impl destruction
@@ -48,25 +162,27 @@ using log_level = common::interfaces::log_level;
 struct log_collector_shared_state {
     using writer_list = std::vector<std::weak_ptr<log_writer_interface>>;
 
-    std::queue<log_entry> queue;
+    bounded_log_ring queue;
     mutable std::mutex queue_mutex;
     std::condition_variable drained_cv;
+    std::condition_variable queue_cv;
+    bool stopping = false;          // Protected by queue_mutex.
     bool processing_batch = false;  // Protected by queue_mutex, like queue.
     std::size_t flush_waiters = 0;  // Protected by queue_mutex.
-#if LOGGER_HAS_JTHREAD
-    std::condition_variable_any queue_cv;  // Works with stop_token
-#else
-    std::condition_variable queue_cv;       // Standard condition variable
-#endif
+    std::atomic<bool> queue_full{false};
     std::shared_ptr<const writer_list> writers_snapshot;
     std::mutex writers_mutex;
+    std::atomic<std::uint64_t> writers_generation{1};
     const std::size_t batch_size;
     const std::size_t buffer_size;
 
     explicit log_collector_shared_state(std::size_t buffer_sz, std::size_t batch_sz)
-        : writers_snapshot(std::make_shared<writer_list>())
+        : queue(buffer_sz)
+        , writers_snapshot(std::make_shared<writer_list>())
         , batch_size(batch_sz)
-        , buffer_size(buffer_sz) {}
+        , buffer_size(buffer_sz) {
+        queue_full.store(buffer_sz == 0, std::memory_order_relaxed);
+    }
 };
 
 /**
@@ -91,6 +207,11 @@ public:
             return;  // Already started
         }
 
+        if (state_) {
+            std::lock_guard<std::mutex> lock(state_->queue_mutex);
+            state_->stopping = false;
+        }
+
 #if LOGGER_HAS_JTHREAD
         // Capture state by shared_ptr - survives worker destruction
         auto state = state_;
@@ -111,6 +232,11 @@ public:
     void stop() {
         if (!running_.exchange(false, std::memory_order_acq_rel)) {
             return;  // Already stopped
+        }
+
+        if (state_) {
+            std::lock_guard<std::mutex> lock(state_->queue_mutex);
+            state_->stopping = true;
         }
 
         // Request stop
@@ -171,12 +297,13 @@ private:
             batch.push_back(std::move(state->queue.front()));
             state->queue.pop();
         }
+        state->queue_full.store(state->queue.full(), std::memory_order_relaxed);
         state->processing_batch = !batch.empty();
     }
 
-#if LOGGER_HAS_JTHREAD
+    template <typename StopToken>
     static void worker_loop(std::shared_ptr<log_collector_shared_state> state,
-                           std::stop_token stop_token) {
+                           StopToken& stop_token) {
         if (!state) {
             return;
         }
@@ -184,63 +311,44 @@ private:
         std::vector<log_entry> batch;
         batch.reserve(state->batch_size);
         std::vector<std::shared_ptr<log_writer_interface>> resolved_writers;
+        std::uint64_t cached_writers_gen = 0;
+        bool have_resolved_writers = false;
 
-        while (!stop_token.stop_requested()) {
+        while (true) {
             batch.clear();
 
+            bool queue_became_idle = false;
             {
                 std::unique_lock<std::mutex> lock(state->queue_mutex);
-
-                // Wait for work or stop signal using condition_variable_any
-                bool has_work = state->queue_cv.wait(lock, stop_token, [&state]() {
-                    return !state->queue.empty();
-                });
-
-                // Check if stop was requested
-                if (stop_token.stop_requested()) {
-                    break;
+                if (state->queue.empty() || state->stopping || stop_token.stop_requested()) {
+                    if (state->processing_batch) {
+                        state->processing_batch = false;
+                        if (state->flush_waiters > 0 && state->queue.empty()) {
+                            lock.unlock();
+                            state->drained_cv.notify_all();
+                        }
+                    }
+                    queue_became_idle = true;
+                } else {
+                    extract_batch_locked(state, batch);
                 }
-
-                // Check if we actually have work
-                if (!has_work || state->queue.empty()) {
-                    continue;
-                }
-
-                extract_batch_locked(state, batch);
             }
 
-            // Process batch outside the lock
-            process_batch(state, batch, resolved_writers);
-        }
-    }
-#else
-    static void worker_loop(std::shared_ptr<log_collector_shared_state> state,
-                           async::simple_stop_source& stop) {
-        if (!state) {
-            return;
-        }
+            if (queue_became_idle) {
+                // Release strong writer refs outside queue_mutex when idle.
+                resolved_writers.clear();
+                have_resolved_writers = false;
 
-        std::vector<log_entry> batch;
-        batch.reserve(state->batch_size);
-        std::vector<std::shared_ptr<log_writer_interface>> resolved_writers;
-
-        while (!stop.stop_requested()) {
-            batch.clear();
-
-            {
                 std::unique_lock<std::mutex> lock(state->queue_mutex);
-
-                // Wait for work or stop signal
-                state->queue_cv.wait(lock, [&state, &stop]() {
-                    return stop.stop_requested() || !state->queue.empty();
+                state->queue_cv.wait(lock, [&state, &stop_token]() {
+                    return state->stopping || stop_token.stop_requested() ||
+                           !state->queue.empty();
                 });
 
-                // Check if stop was requested
-                if (stop.stop_requested()) {
+                if (state->stopping || stop_token.stop_requested()) {
                     break;
                 }
 
-                // Check if we actually have work
                 if (state->queue.empty()) {
                     continue;
                 }
@@ -248,36 +356,33 @@ private:
                 extract_batch_locked(state, batch);
             }
 
-            // Process batch outside the lock
-            process_batch(state, batch, resolved_writers);
-        }
-    }
-#endif
+            const std::uint64_t current_gen =
+                state->writers_generation.load(std::memory_order_acquire);
+            if (!have_resolved_writers || current_gen != cached_writers_gen) {
+                resolve_writers(state, resolved_writers);
+                cached_writers_gen = current_gen;
+                have_resolved_writers = true;
+            }
 
-    static void process_batch(
-        const std::shared_ptr<log_collector_shared_state>& state,
-        const std::vector<log_entry>& batch,
-        std::vector<std::shared_ptr<log_writer_interface>>& resolved_writers) {
-        resolve_writers(state, resolved_writers);
-
-        for (const auto& entry : batch) {
-            for (const auto& writer : resolved_writers) {
-                try {
-                    writer->write(entry);
-                } catch (...) {
-                    // Swallow exceptions to prevent thread termination
+            for (const auto& entry : batch) {
+                for (const auto& writer : resolved_writers) {
+                    try {
+                        writer->write(entry);
+                    } catch (...) {
+                        // Swallow exceptions to prevent thread termination
+                    }
                 }
             }
         }
-        resolved_writers.clear();
 
-        bool should_notify = false;
+        resolved_writers.clear();
+        bool notify_drained = false;
         {
             std::lock_guard<std::mutex> lock(state->queue_mutex);
             state->processing_batch = false;
-            should_notify = (state->flush_waiters > 0 && state->queue.empty());
+            notify_drained = (state->flush_waiters > 0 && state->queue.empty());
         }
-        if (should_notify) {
+        if (notify_drained) {
             state->drained_cv.notify_all();
         }
     }
@@ -305,6 +410,21 @@ public:
                  int line,
                  const std::string& function,
                  const std::chrono::system_clock::time_point& timestamp) {
+        if (state_->queue_full.load(std::memory_order_relaxed)) {
+            bool still_full = false;
+            {
+                std::lock_guard<std::mutex> lock(state_->queue_mutex);
+                still_full = state_->queue.full();
+                if (!still_full) {
+                    state_->queue_full.store(false, std::memory_order_relaxed);
+                }
+            }
+            if (still_full) {
+                record_drop();
+                return false;
+            }
+        }
+
         // Construct log_entry outside queue_mutex to minimize lock hold time.
         log_entry entry(level, std::string_view(message), timestamp);
         if (!file.empty() || line != 0 || !function.empty()) {
@@ -319,23 +439,18 @@ public:
         {
             std::lock_guard<std::mutex> lock(state_->queue_mutex);
 
-            if (state_->queue.size() >= state_->buffer_size) {
+            if (state_->queue.full()) {
                 full = true;
+                state_->queue_full.store(true, std::memory_order_relaxed);
             } else {
                 was_empty = state_->queue.empty();
                 state_->queue.push(std::move(entry));
+                state_->queue_full.store(state_->queue.full(), std::memory_order_relaxed);
             }
         }
 
         if (full) {
-            const std::uint64_t dropped =
-                dropped_messages_.fetch_add(1, std::memory_order_relaxed) + 1;
-
-            // Log warning periodically (every 100 dropped messages) to avoid spam
-            if (dropped % 100 == 1) {
-                std::fprintf(stderr, "[WARNING] Log queue full: %llu messages dropped total\n",
-                           static_cast<unsigned long long>(dropped));
-            }
+            record_drop();
             return false;
         }
 
@@ -351,16 +466,26 @@ public:
             return;
         }
         std::lock_guard<std::mutex> lock(state_->writers_mutex);
-        auto next = std::make_shared<log_collector_shared_state::writer_list>(
-            *state_->writers_snapshot);
+        auto next = std::make_shared<log_collector_shared_state::writer_list>();
+        next->reserve(state_->writers_snapshot->size() + 1);
+        for (const auto& weak_existing : *state_->writers_snapshot) {
+            if (auto locked = weak_existing.lock()) {
+                if (locked.get() == writer.get()) {
+                    return;
+                }
+                next->push_back(weak_existing);
+            }
+        }
         next->push_back(std::move(writer));
         state_->writers_snapshot = std::move(next);
+        state_->writers_generation.fetch_add(1, std::memory_order_release);
     }
 
     void clear_writers() {
         std::lock_guard<std::mutex> lock(state_->writers_mutex);
         state_->writers_snapshot =
             std::make_shared<log_collector_shared_state::writer_list>();
+        state_->writers_generation.fetch_add(1, std::memory_order_release);
     }
 
     void start() {
@@ -410,6 +535,17 @@ public:
     }
 
 private:
+    void record_drop() {
+        const std::uint64_t dropped =
+            dropped_messages_.fetch_add(1, std::memory_order_relaxed) + 1;
+
+        // Log warning periodically (every 100 dropped messages) to avoid spam
+        if (dropped % 100 == 1) {
+            std::fprintf(stderr, "[WARNING] Log queue full: %llu messages dropped total\n",
+                       static_cast<unsigned long long>(dropped));
+        }
+    }
+
     void drain_queue() {
         std::vector<log_entry> remaining;
         {
@@ -419,6 +555,7 @@ private:
                 remaining.push_back(std::move(state_->queue.front()));
                 state_->queue.pop();
             }
+            state_->queue_full.store(state_->queue.full(), std::memory_order_relaxed);
             state_->processing_batch = !remaining.empty();
         }
 

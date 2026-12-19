@@ -113,22 +113,22 @@ Median across 3 repetitions (`ns/op` for latency; `items/s` for throughput compu
 
 | Benchmark | Base Real (ns) | Head Real (ns) | Base CPU (ns) | Head CPU (ns) | Base Throughput (items/s) | Head Throughput (items/s) | CPU Speedup |
 |-----------|----------------|----------------|---------------|---------------|---------------------------|---------------------------|-------------|
-| `BM_DirectFileWriter` | 1090.04 | 92.07 | 1088.09 | 90.89 | 919,044 | 11,001,980 | 11.97x |
-| `BM_BufferedDecorator` | 1178.92 | 207.11 | 1175.99 | 205.82 | 850,347 | 4,858,577 | 5.71x |
-| `BM_DirectConsoleWriter` | 1156.56 | 208.33 | 1156.50 | 208.21 | 864,677 | 4,802,789 | 5.55x |
-| `BM_AsyncDecorator` | 107.51 | 121.56 | 102.99 | 41.53 | 9,710,105 | 24,079,360 | 2.48x |
-| `BM_ManualNesting_Async` | 114.35 | 121.22 | 106.43 | 41.57 | 9,395,530 | 24,055,881 | 2.56x |
-| `BM_ConsoleAsyncDecorator` | 110.03 | 132.76 | 102.09 | 57.93 | 9,795,729 | 17,262,373 | 1.76x |
-| `BM_BufferedAsyncDecorator` | 74.43 | 129.05 | 72.01 | 57.61 | 13,887,204 | 17,359,543 | 1.25x |
-| `BM_ManualNesting_BufferedAsync` | 73.73 | 130.38 | 71.36 | 57.20 | 14,014,288 | 17,482,606 | 1.25x |
-| `BM_Throughput_SmallMessages` | 73.67 | 132.05 | 71.09 | 58.76 | 14,065,956 | 17,019,558 | 1.21x |
-| `BM_Throughput_LargeMessages` | 72.35 | 177.30 | 69.57 | 150.63 | 14,373,401 | 6,638,667 | 0.46x |
-| `BM_ObjectPool_SingleThread` | 18.35 | 18.08 | 18.35 | 18.08 | 54,494,567 | 55,301,101 | 1.01x |
-| `BM_ThreadLocalObjectPool_SingleThread` | 6.59 | 6.52 | 6.59 | 6.52 | 151,798,372 | 153,452,969 | 1.01x |
-| `BM_ThreadLocalObjectPool_MultiThread/threads:4` | 152.76 | 96.49 | 152.75 | 96.36 | 26,185,539 | 41,455,770 | 1.59x |
-| `BM_ThreadLocalObjectPool_CacheEfficiency/32/threads:4` | 13.56 | 7.03 | 13.56 | 7.02 | 295,051,502 | 568,911,854 | 1.93x |
+| `BM_DirectFileWriter` | 1090.04 | 91.09 | 1088.09 | 90.02 | 919,044 | 11,108,065 | 12.09x |
+| `BM_BufferedDecorator` | 1178.92 | 218.30 | 1175.99 | 213.63 | 850,347 | 4,680,888 | 5.50x |
+| `BM_DirectConsoleWriter` | 1156.56 | 210.48 | 1156.50 | 210.20 | 864,677 | 4,757,264 | 5.50x |
+| `BM_AsyncDecorator` | 107.51 | 107.67 | 102.99 | 51.39 | 9,710,105 | 19,459,910 | 2.00x |
+| `BM_ManualNesting_Async` | 114.35 | 111.13 | 106.43 | 47.04 | 9,395,530 | 21,257,574 | 2.26x |
+| `BM_ConsoleAsyncDecorator` | 110.03 | 110.95 | 102.09 | 55.86 | 9,795,729 | 17,903,285 | 1.83x |
+| `BM_BufferedAsyncDecorator` | 74.43 | 104.22 | 72.01 | 56.53 | 13,887,204 | 17,689,717 | 1.27x |
+| `BM_ManualNesting_BufferedAsync` | 73.73 | 110.49 | 71.36 | 58.34 | 14,014,288 | 17,140,354 | 1.22x |
+| `BM_Throughput_SmallMessages` | 73.67 | 107.16 | 71.09 | 57.37 | 14,065,956 | 17,429,455 | 1.24x |
+| `BM_Throughput_LargeMessages` | 72.35 | 84.16 | 69.57 | 71.46 | 14,373,401 | 13,992,958 | 0.97x |
+| `BM_ObjectPool_SingleThread` | 18.35 | 18.42 | 18.35 | 18.38 | 54,494,567 | 54,411,326 | 1.00x |
+| `BM_ThreadLocalObjectPool_SingleThread` | 6.59 | 6.62 | 6.59 | 6.59 | 151,798,372 | 151,677,509 | 1.00x |
+| `BM_ThreadLocalObjectPool_MultiThread/threads:4` | 152.76 | 97.86 | 152.75 | 97.81 | 26,185,539 | 40,875,889 | 1.56x |
+| `BM_ThreadLocalObjectPool_CacheEfficiency/64/threads:4` | 13.15 | 6.86 | 13.14 | 6.86 | 304,223,240 | 582,834,011 | 1.92x |
 
-Note on `BM_Throughput_LargeMessages`: the benchmark floods a bounded 10,000-entry async queue with 1 KB payloads faster than the sink drains it. Because `queued_writer_base::try_enqueue` copies the entry before acquiring `queue_mutex_` (#699), overflowing 1 KB entries incur a string copy before being rejected when `queue_.size() >= max_queue_size_`; non-overflow async workloads (`BM_AsyncWriter_Noop`, `BM_AsyncDecorator`) benefit directly from reduced lock hold time and batched worker draining.
+Note on `BM_Throughput_LargeMessages`: `queued_writer_base::try_enqueue` uses a relaxed `queue_full_` fast-path check before copying 1024-byte payloads outside `queue_mutex_` (#699), keeping overflow checks on bounded 10,000-entry queues near baseline (`69.57 ns` -> `71.46 ns` CPU) while keeping unlocked copies on non-full queues.
 
 ### Targeted Subsystem Microbenchmarks (#698, #699, #700)
 
@@ -136,18 +136,18 @@ Out-of-tree microbenchmarks compiled against base (`f9b8d4bc`) and improved head
 
 | Microbenchmark | Base Real (ns) | Head Real (ns) | Base CPU (ns) | Head CPU (ns) | Base Throughput (items/s) | Head Throughput (items/s) | Real Speedup |
 |----------------|----------------|----------------|---------------|---------------|---------------------------|---------------------------|--------------|
-| `BM_Logger_Sync_String` | 176.79 | 46.79 | 176.77 | 46.79 | 5,656,923 | 21,373,342 | 3.78x |
-| `BM_Logger_Sync_StringView` | 272.32 | 77.35 | 272.25 | 77.29 | 3,673,135 | 12,937,660 | 3.52x |
-| `BM_Logger_Async_String` | 200.72 | 83.75 | 191.83 | 54.51 | 5,212,892 | 18,343,619 | 2.40x |
-| `BM_LogCollector_Enqueue` | 160.90 | 84.97 | 93.65 | 53.22 | 10,678,216 | 18,789,198 | 1.89x |
-| `BM_AsyncWriter_Noop` | 240.50 | 64.25 | 193.78 | 38.34 | 5,160,559 | 26,079,353 | 3.74x |
-| `BM_BufferedWriter_Noop` | 59.00 | 46.24 | 58.89 | 46.24 | 16,979,799 | 21,626,610 | 1.28x |
-| `BM_TimestampFormatter` | 1216.52 | 78.10 | 1216.30 | 78.10 | 822,165 | 12,803,901 | 15.58x |
-| `BM_JsonFormatter` | 4664.56 | 507.18 | 4502.32 | 507.16 | 222,108 | 1,971,748 | 9.20x |
-| `BM_EscapeJson_Plain` | 991.70 | 60.76 | 991.03 | 60.75 | 1,009,048 | 16,460,234 | 16.32x |
-| `BM_SmallString_ConstructMove` | 9.23 | 1.61 | 9.23 | 1.61 | 108,370,063 | 620,913,263 | 5.73x |
+| `BM_Logger_Sync_String` | 176.79 | 47.71 | 176.77 | 47.46 | 5,656,923 | 21,068,793 | 3.71x |
+| `BM_Logger_Sync_StringView` | 272.32 | 68.19 | 272.25 | 68.14 | 3,673,135 | 14,675,339 | 3.99x |
+| `BM_Logger_Async_String` | 200.72 | 92.71 | 191.83 | 59.94 | 5,212,892 | 16,683,663 | 2.17x |
+| `BM_LogCollector_Enqueue` | 160.90 | 97.77 | 93.65 | 61.04 | 10,678,216 | 16,383,372 | 1.65x |
+| `BM_AsyncWriter_Noop` | 240.50 | 69.70 | 193.78 | 42.49 | 5,160,559 | 23,532,700 | 3.45x |
+| `BM_BufferedWriter_Noop` | 59.00 | 47.47 | 58.89 | 47.04 | 16,979,799 | 21,259,618 | 1.24x |
+| `BM_TimestampFormatter` | 1216.52 | 81.03 | 1216.30 | 80.62 | 822,165 | 12,403,549 | 15.01x |
+| `BM_JsonFormatter` | 4664.56 | 505.97 | 4502.32 | 505.59 | 222,108 | 1,977,884 | 9.22x |
+| `BM_EscapeJson_Plain` | 991.70 | 60.79 | 991.03 | 60.78 | 1,009,048 | 16,452,570 | 16.31x |
+| `BM_SmallString_ConstructMove` | 9.23 | 1.64 | 9.23 | 1.61 | 108,370,063 | 620,515,623 | 5.62x |
 
 ### Optimization Summary
-- **#698 (Logger Hot Path)**: Routed `logger::log(log_level, const std::string&)` through async collection when `async_mode_` is enabled (while preserving `realtime_analyzer_` and `log_router`), preserved full `log_entry` metadata in `dispatch_to_writers()`, gated filter/sampler/router/analyzer locks and metrics timing behind relaxed atomic flags, and replaced per-log writer vector copies with CoW `std::shared_ptr<const writer_snapshot>` snapshots.
-- **#699 (Queueing and Batching)**: Moved entry copies/construction outside `queue_mutex` in `log_collector` and `queued_writer_base`, notified worker condition variables outside lock release only on empty-to-non-empty transitions, reused batch/writer vectors across worker iterations, batch-drained up to 256 entries per wake in `async_writer`, gated flush wait notifications on active flush waiters, fixed `buffered_writer` `total_flushes` accounting, and short-circuited time checks when full.
+- **#698 (Logger Hot Path)**: Routed `logger::log(log_level, const std::string&)` through async collection when `async_mode_` is enabled (while preserving `realtime_analyzer_` and `log_router`), deduplicated collector writer registration and cleared collector writers on `logger::stop()`, preserved full `log_entry` metadata in `dispatch_to_writers()`, gated filter/sampler/router/analyzer locks and metrics timing behind relaxed atomic flags, and replaced per-log writer vector copies with CoW `std::shared_ptr<const writer_snapshot>` snapshots.
+- **#699 (Queueing and Batching)**: Moved entry copies/construction outside `queue_mutex` with a relaxed `queue_full_` overflow fast path, notified worker condition variables outside lock release only on empty-to-non-empty transitions, replaced `log_collector`'s `std::queue` / `std::condition_variable_any` with a 64-entry recycled chunk FIFO and plain `std::condition_variable`, cached resolved collector writers by generation while busy, reused batch/writer vectors across worker iterations, batch-drained up to 256 entries per wake in `async_writer`, gated flush wait notifications on active flush waiters, fixed `buffered_writer` `total_flushes` accounting, and short-circuited time checks when full.
 - **#700 (Formatting, Strings, and File I/O)**: Eliminated eager 128-byte zero-initialization in `small_string` SSO construction, added per-second thread-local timestamp caching with direct digit formatting in `time_utils`, replaced `std::ostringstream` in `timestamp_formatter`, `json_formatter`, and `string_utils::escape_json` with reserved strings and `std::to_chars` (guarded for Apple libc++ floating-point `to_chars`), formatted entries outside file writer mutexes, and attached a 64 KiB stream buffer in `file_writer`.

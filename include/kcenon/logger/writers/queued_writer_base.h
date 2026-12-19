@@ -133,19 +133,40 @@ protected:
             return handle_overflow(entry);
         }
 
+        // Fast-path overflow check avoids copying payloads when queue is already full.
+        if (queue_full_.load(std::memory_order_relaxed)) {
+            bool was_empty = false;
+            {
+                std::lock_guard<std::mutex> lock(queue_mutex_);
+                const std::size_t current_size = get_container_size(queue_);
+                if (current_size >= max_queue_size_) {
+                    return handle_overflow(entry);
+                }
+                was_empty = (current_size == 0);
+                enqueue_moved_entry(queue_, copy_log_entry(entry));
+                queue_full_.store(current_size + 1 >= max_queue_size_,
+                                  std::memory_order_relaxed);
+            }
+            on_entry_enqueued_outside_lock(was_empty);
+            return common::ok();
+        }
+
         // Copy entry outside queue_mutex_ to minimize lock hold time.
         log_entry copied = copy_log_entry(entry);
 
         bool was_empty = false;
         {
             std::lock_guard<std::mutex> lock(queue_mutex_);
-
-            if (get_container_size(queue_) >= max_queue_size_) {
+            const std::size_t current_size = get_container_size(queue_);
+            if (current_size >= max_queue_size_) {
+                queue_full_.store(true, std::memory_order_relaxed);
                 return handle_overflow(entry);
             }
 
-            was_empty = (get_container_size(queue_) == 0);
+            was_empty = (current_size == 0);
             enqueue_moved_entry(queue_, std::move(copied));
+            queue_full_.store(current_size + 1 >= max_queue_size_,
+                              std::memory_order_relaxed);
         }
 
         on_entry_enqueued_outside_lock(was_empty);
@@ -231,6 +252,7 @@ protected:
     mutable std::mutex queue_mutex_;
     Container queue_;
 
+    std::atomic<bool> queue_full_{false};
     std::atomic<bool> shutting_down_;
 };
 

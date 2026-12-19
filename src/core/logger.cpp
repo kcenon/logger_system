@@ -322,6 +322,7 @@ common::VoidResult logger::stop() {
         // The collector's stop() drains the queue and flushes writers automatically
         if (pimpl_->async_mode_ && pimpl_->collector_) {
             pimpl_->collector_->stop();
+            pimpl_->collector_->clear_writers();
         } else {
             // Synchronous mode: manually flush writers
             flush();

@@ -192,10 +192,10 @@ public:
 protected:
     /**
      * @brief Handle queue overflow
-     * @param entry The entry that couldn't be enqueued
      * @return Error result indicating queue full
      */
-    common::VoidResult handle_overflow(const log_entry& /*entry*/) override {
+    common::VoidResult handle_overflow(const log_entry& entry) override {
+        (void)entry;
         return make_logger_void_result(logger_error_code::queue_full, "Async writer queue is full");
     }
 
@@ -230,19 +230,33 @@ private:
             {
                 std::unique_lock<std::mutex> lock(queue_mutex_);
 
-                // Wait for messages or stop signal
-                queue_cv_.wait(lock, [this]() {
-                    return !queue_.empty() || !running_;
-                });
+                if (queue_.empty()) {
+                    if (processing_batch_) {
+                        processing_batch_ = false;
+                        if (flush_waiters_ > 0) {
+                            lock.unlock();
+                            flush_cv_.notify_all();
+                            lock.lock();
+                        }
+                    }
 
-                if (!running_) {
-                    break;
+                    // Wait for messages or stop signal
+                    queue_cv_.wait(lock, [this]() {
+                        return !queue_.empty() || !running_;
+                    });
+
+                    if (!running_) {
+                        break;
+                    }
                 }
 
                 // Batch-drain under a single lock acquisition
                 while (!queue_.empty() && batch.size() < kMaxBatchSize) {
                     batch.push_back(std::move(queue_.front()));
                     queue_.pop();
+                }
+                if (queue_.size() < max_queue_size_) {
+                    queue_full_.store(false, std::memory_order_relaxed);
                 }
                 processing_batch_ = !batch.empty();
             }
@@ -251,17 +265,13 @@ private:
             for (const auto& entry : batch) {
                 wrapped().write(entry);
             }
+        }
 
-            if (!batch.empty()) {
-                bool notify_flush = false;
-                {
-                    std::lock_guard<std::mutex> lock(queue_mutex_);
-                    processing_batch_ = false;
-                    notify_flush = (flush_waiters_ > 0 && queue_.empty());
-                }
-                if (notify_flush) {
-                    flush_cv_.notify_all();
-                }
+        {
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            processing_batch_ = false;
+            if (flush_waiters_ > 0 && queue_.empty()) {
+                flush_cv_.notify_all();
             }
         }
     }
@@ -277,6 +287,9 @@ private:
             while (!queue_.empty()) {
                 remaining.push_back(std::move(queue_.front()));
                 queue_.pop();
+            }
+            if (queue_.size() < max_queue_size_) {
+                queue_full_.store(false, std::memory_order_relaxed);
             }
         }
         for (const auto& entry : remaining) {

@@ -431,3 +431,48 @@ TEST(AsyncWriterBatchDrainTest, MultiThreadBatchDrainAndFlush) {
               static_cast<std::size_t>(kThreads * kPerThread));
     EXPECT_GE(mock_ptr->flushes.load(std::memory_order_relaxed), 1u);
 }
+
+TEST(AsyncWriterBatchDrainTest, RecoversFromQueueFullAfterDrain) {
+    struct blocking_writer : public log_writer_interface {
+        std::promise<void> first_started;
+        std::shared_future<void> gate;
+        std::atomic<std::size_t> writes{0};
+        std::atomic<bool> notified{false};
+        explicit blocking_writer(std::shared_future<void> g) : gate(std::move(g)) {}
+        common::VoidResult write(const log_entry&) override {
+            if (!notified.exchange(true)) {
+                first_started.set_value();
+                gate.wait();
+            }
+            writes.fetch_add(1, std::memory_order_relaxed);
+            return common::ok();
+        }
+        common::VoidResult flush() override { return common::ok(); }
+        std::string get_name() const override { return "blocking"; }
+        bool is_healthy() const override { return true; }
+    };
+
+    std::promise<void> release;
+    auto gated = std::make_unique<blocking_writer>(release.get_future().share());
+    auto started = gated->first_started.get_future();
+    auto* gated_ptr = gated.get();
+    async_writer bounded(std::move(gated), 2, std::chrono::seconds(5));
+    bounded.start();
+
+    ASSERT_TRUE(bounded.write(make_entry("first")).is_ok());
+    ASSERT_EQ(started.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+
+    // Fill capacity=2 while worker is blocked writing "first"
+    ASSERT_TRUE(bounded.write(make_entry("q1")).is_ok());
+    ASSERT_TRUE(bounded.write(make_entry("q2")).is_ok());
+    auto overflow_res = bounded.write(make_entry("overflow"));
+    EXPECT_TRUE(overflow_res.is_err());
+
+    // Unblock worker and drain queue; queue_full_ must reset cleanly.
+    release.set_value();
+    ASSERT_TRUE(bounded.flush().is_ok());
+    ASSERT_TRUE(bounded.write(make_entry("recovered")).is_ok());
+    bounded.stop(true);
+
+    EXPECT_EQ(gated_ptr->writes.load(std::memory_order_relaxed), 4u);
+}
