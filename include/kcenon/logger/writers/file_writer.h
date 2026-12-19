@@ -19,8 +19,10 @@
 
 #include <fstream>
 #include <atomic>
+#include <cstddef>
 #include <memory>
 #include <mutex>
+#include <vector>
 
 namespace kcenon::logger {
 
@@ -45,6 +47,11 @@ namespace security { class integrity_policy; }
  */
 class LOGGER_SYSTEM_API file_writer : public log_writer_interface, public sync_writer_tag {
 public:
+    /**
+     * @brief Default stream buffer size (64 KiB)
+     */
+    static constexpr std::size_t DEFAULT_STREAM_BUFFER_SIZE = 65536;
+
     /**
      * @brief Constructor
      * @param filename Path to the log file
@@ -132,6 +139,11 @@ protected:
     std::string format_entry(const log_entry& entry) const;
 
     /**
+     * @brief Attach the preallocated stream buffer before opening file_stream_
+     */
+    void prepare_stream_buffer();
+
+    /**
      * @brief Open the file (internal, caller must hold mutex)
      */
     common::VoidResult open_internal();
@@ -152,6 +164,8 @@ protected:
     bool append_mode_;
     bool binary_mode_ = false;
 
+    // Declared before file_stream_ so the buffer outlives file_stream_ on destruction.
+    std::vector<char> stream_buffer_;
     std::ofstream file_stream_;
     std::atomic<bool> is_open_{false};
     std::atomic<size_t> bytes_written_{0};

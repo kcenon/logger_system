@@ -433,3 +433,77 @@ TEST_F(BufferedWriterTest, EmptyFlushIsSafe) {
     // Wrapped writer's flush should still be called
     EXPECT_EQ(mock_ptr_->flush_count(), 1);
 }
+
+// Regression #699: total_flushes must increment on non-empty buffer flushes and
+// ignore empty flushes, and copy_entry must preserve optional entry metadata.
+TEST_F(BufferedWriterTest, TotalFlushesTracksNonEmptyFlushes) {
+    auto writer = std::make_unique<buffered_writer>(
+        std::move(mock_), 2, std::chrono::milliseconds{0});
+
+    const auto& stats = writer->get_stats();
+    EXPECT_EQ(stats.total_flushes.load(), 0u);
+
+    // Empty flush should not increment total_flushes
+    EXPECT_TRUE(writer->flush().is_ok());
+    EXPECT_EQ(stats.total_flushes.load(), 0u);
+
+    // Two writes fill the buffer and trigger auto-flush (total_flushes == 1)
+    EXPECT_TRUE(writer->write(log_entry(log_level::info, "one")).is_ok());
+    EXPECT_TRUE(writer->write(log_entry(log_level::info, "two")).is_ok());
+    EXPECT_EQ(stats.total_flushes.load(), 1u);
+
+    // One write + manual flush increments total_flushes (total_flushes == 2)
+    EXPECT_TRUE(writer->write(log_entry(log_level::info, "three")).is_ok());
+    EXPECT_TRUE(writer->flush().is_ok());
+    EXPECT_EQ(stats.total_flushes.load(), 2u);
+}
+
+TEST_F(BufferedWriterTest, PreservesOptionalEntryMetadata) {
+    struct metadata_mock : public log_writer_interface {
+        common::VoidResult write(const log_entry& entry) override {
+            has_category = entry.category.has_value();
+            category = entry.category ? entry.category->to_string() : "";
+            has_thread = entry.thread_id.has_value();
+            thread_id = entry.thread_id ? entry.thread_id->to_string() : "";
+            has_fields = entry.fields.has_value();
+            has_otel = entry.otel_ctx.has_value();
+            if (entry.fields && entry.fields->count("k")) {
+                field_val = std::get<int64_t>(entry.fields->at("k"));
+            }
+            return common::ok();
+        }
+        common::VoidResult flush() override { return common::ok(); }
+        std::string get_name() const override { return "meta_mock"; }
+        bool is_healthy() const override { return true; }
+
+        bool has_category = false;
+        std::string category;
+        bool has_thread = false;
+        std::string thread_id;
+        bool has_fields = false;
+        bool has_otel = false;
+        int64_t field_val = 0;
+    };
+
+    auto meta = std::make_unique<metadata_mock>();
+    auto* meta_ptr = meta.get();
+    buffered_writer writer(std::move(meta), 4, std::chrono::milliseconds{0});
+
+    log_entry entry(log_level::info, "meta");
+    entry.category = small_string_128("cache");
+    entry.thread_id = small_string_64("t-7");
+    entry.otel_ctx = kcenon::logger::otlp::otel_context{
+        "0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331", "01", ""};
+    entry.fields = log_fields{{"k", int64_t{99}}};
+
+    EXPECT_TRUE(writer.write(entry).is_ok());
+    EXPECT_TRUE(writer.flush().is_ok());
+
+    EXPECT_TRUE(meta_ptr->has_category);
+    EXPECT_EQ(meta_ptr->category, "cache");
+    EXPECT_TRUE(meta_ptr->has_thread);
+    EXPECT_EQ(meta_ptr->thread_id, "t-7");
+    EXPECT_TRUE(meta_ptr->has_fields);
+    EXPECT_EQ(meta_ptr->field_val, 99);
+    EXPECT_TRUE(meta_ptr->has_otel);
+}

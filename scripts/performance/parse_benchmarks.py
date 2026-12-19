@@ -43,12 +43,29 @@ def extract_metrics(benchmark_json: Dict[str, Any]) -> Dict[str, Any]:
 
     benchmarks = benchmark_json.get("benchmarks", [])
 
+    # Detect aggregate-only output (--benchmark_report_aggregates_only=true).
+    aggregate_suffixes = ("_mean", "_median", "_stddev", "_cv")
+    has_raw_runs = any(
+        b.get("run_type") != "aggregate"
+        and not any(b.get("name", "").endswith(sfx) for sfx in aggregate_suffixes)
+        for b in benchmarks
+    )
+    has_median = any(b.get("name", "").endswith("_median") for b in benchmarks)
+
     for benchmark in benchmarks:
         name = benchmark.get("name", "")
 
-        # Skip aggregate results (we want raw data)
-        if "_mean" in name or "_median" in name or "_stddev" in name:
-            continue
+        if has_raw_runs:
+            # Skip aggregate summaries when raw iteration entries exist.
+            if any(name.endswith(sfx) for sfx in aggregate_suffixes):
+                continue
+        else:
+            # Use median (or mean fallback) when aggregate-only mode is active;
+            # never ingest stddev or cv dimensionless statistics.
+            preferred_suffix = "_median" if has_median else "_mean"
+            if not name.endswith(preferred_suffix):
+                continue
+            name = name[: -len(preferred_suffix)]
 
         # Extract throughput benchmarks
         if "Throughput" in name or "throughput" in name.lower():

@@ -15,6 +15,8 @@
 #include <chrono>
 #include <regex>
 #include <string>
+#include <thread>
+#include <vector>
 
 using namespace kcenon::logger::utils;
 
@@ -148,4 +150,57 @@ TEST(TimeUtilsTest, DifferentFormatsForSameTimepoint) {
     // They should have different formats
     EXPECT_NE(timestamp, iso8601);
     EXPECT_NE(iso8601, compact);
+}
+
+// Regression #700: Verify per-second thread_local cache updates milliseconds
+// within the same second, refreshes on second boundaries, and formats UTC exactly.
+TEST(TimeUtilsTest, PerSecondCacheHandlesSameAndCrossSecondMilliseconds) {
+    using namespace std::chrono;
+
+    // Fixed UTC timestamp: 2025-01-15T12:34:56.000Z = 1736944496s
+    const auto base = system_clock::time_point{seconds{1736944496}};
+
+    EXPECT_EQ(time_utils::format_iso8601(base), "2025-01-15T12:34:56.000Z");
+    EXPECT_EQ(time_utils::format_iso8601(base + milliseconds{7}), "2025-01-15T12:34:56.007Z");
+    EXPECT_EQ(time_utils::format_iso8601(base + milliseconds{42}), "2025-01-15T12:34:56.042Z");
+    EXPECT_EQ(time_utils::format_iso8601(base + milliseconds{999}), "2025-01-15T12:34:56.999Z");
+
+    // Cross into next second (cache invalidation) and back to previous second
+    EXPECT_EQ(time_utils::format_iso8601(base + seconds{1} + milliseconds{123}),
+              "2025-01-15T12:34:57.123Z");
+    EXPECT_EQ(time_utils::format_iso8601(base + milliseconds{500}),
+              "2025-01-15T12:34:56.500Z");
+
+    // Local timestamp and compact timestamp within same and next second
+    const auto ts0 = time_utils::format_timestamp(base + milliseconds{5});
+    const auto ts1 = time_utils::format_timestamp(base + milliseconds{80});
+    EXPECT_EQ(ts0.substr(0, 19), ts1.substr(0, 19));
+    EXPECT_EQ(ts0.substr(19), ".005");
+    EXPECT_EQ(ts1.substr(19), ".080");
+
+    const auto c0 = time_utils::format_compact(base + milliseconds{9});
+    const auto c1 = time_utils::format_compact(base + milliseconds{120});
+    EXPECT_EQ(c0.substr(0, 14), c1.substr(0, 14));
+    EXPECT_EQ(c0.substr(14), "009");
+    EXPECT_EQ(c1.substr(14), "120");
+}
+
+TEST(TimeUtilsTest, ThreadLocalTimestampCacheIsThreadSafe) {
+    using namespace std::chrono;
+    const auto base = system_clock::time_point{seconds{1736944496}};
+
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 4; ++t) {
+        threads.emplace_back([base, t]() {
+            for (int i = 0; i < 100; ++i) {
+                const auto tp = base + seconds{(i + t) % 3} + milliseconds{i % 1000};
+                const auto iso = time_utils::format_iso8601(tp);
+                EXPECT_EQ(iso.size(), 24u);
+                EXPECT_EQ(iso.back(), 'Z');
+            }
+        });
+    }
+    for (auto& th : threads) {
+        th.join();
+    }
 }

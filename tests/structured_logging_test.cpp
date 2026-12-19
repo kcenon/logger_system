@@ -1161,3 +1161,84 @@ TEST_F(StructuredLoggingTest, LogContextScopeWithLoggerEmptyFields) {
 
     test_logger->stop();
 }
+
+namespace {
+
+class metadata_capture_writer : public base_writer {
+public:
+    VoidResult write(const log_entry& log_ent) override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        captured_record rec;
+        rec.message = log_ent.message.to_string();
+        if (log_ent.category) {
+            rec.category = log_ent.category->to_string();
+        }
+        if (log_ent.thread_id) {
+            rec.thread_id = log_ent.thread_id->to_string();
+        }
+        if (log_ent.fields) {
+            rec.fields = *log_ent.fields;
+        }
+        if (log_ent.otel_ctx) {
+            rec.otel_ctx = *log_ent.otel_ctx;
+        }
+        records_.push_back(std::move(rec));
+        return ok();
+    }
+
+    VoidResult flush() override { return ok(); }
+    std::string get_name() const override { return "metadata_capture_writer"; }
+
+    struct captured_record {
+        std::string message;
+        std::string category;
+        std::string thread_id;
+        log_fields fields;
+        std::optional<kcenon::logger::otlp::otel_context> otel_ctx;
+    };
+
+    std::vector<captured_record> get_records() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return records_;
+    }
+
+private:
+    mutable std::mutex mutex_;
+    std::vector<captured_record> records_;
+};
+
+} // namespace
+
+// Regression #698: dispatch_to_writers must preserve structured fields, category,
+// and context metadata in both synchronous and asynchronous modes.
+TEST_F(StructuredLoggingTest, DispatchPreservesMetadataSyncAndAsync) {
+    for (bool async_mode : {false, true}) {
+        auto test_logger = std::make_shared<logger>(async_mode);
+        auto writer = std::make_unique<metadata_capture_writer>();
+        auto* writer_ptr = writer.get();
+        test_logger->add_writer("meta", std::move(writer));
+        test_logger->context().set("env", std::string("prod"));
+        test_logger->start();
+
+        test_logger->log_structured(ls::log_level::info)
+            .message("Structured metadata check")
+            .category("payments")
+            .field("order_id", static_cast<int64_t>(7788))
+            .field("amount", 19.5)
+            .emit();
+
+        test_logger->flush();
+        test_logger->stop();
+
+        auto records = writer_ptr->get_records();
+        ASSERT_EQ(records.size(), 1u);
+        EXPECT_EQ(records[0].message, "Structured metadata check");
+        EXPECT_EQ(records[0].category, "payments");
+        ASSERT_EQ(records[0].fields.count("env"), 1u);
+        EXPECT_EQ(std::get<std::string>(records[0].fields.at("env")), "prod");
+        ASSERT_EQ(records[0].fields.count("order_id"), 1u);
+        EXPECT_EQ(std::get<int64_t>(records[0].fields.at("order_id")), 7788);
+        ASSERT_EQ(records[0].fields.count("amount"), 1u);
+        EXPECT_DOUBLE_EQ(std::get<double>(records[0].fields.at("amount")), 19.5);
+    }
+}

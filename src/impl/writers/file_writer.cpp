@@ -30,16 +30,20 @@ file_writer::~file_writer() {
 }
 
 common::VoidResult file_writer::write(const log_entry& entry) {
-    std::lock_guard<std::mutex> lock(mutex_);
+    if (!is_open_.load(std::memory_order_acquire)) {
+        return make_logger_void_result(logger_error_code::file_write_failed, "File is not open");
+    }
 
     return utils::try_write_operation([&]() -> common::VoidResult {
-        // Check precondition
-        if (!is_open_) {
+        // Format outside mutex_ to minimize critical section hold time.
+        std::string formatted = format_entry(entry);
+
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        // Re-check precondition under lock
+        if (!is_open_.load(std::memory_order_relaxed)) {
             return make_logger_void_result(logger_error_code::file_write_failed, "File is not open");
         }
-
-        // Format and write
-        std::string formatted = format_entry(entry);
 
         // Append tamper-evident signature (Issue #612) when a policy is set.
         // The signature covers the formatted record so verifiers can
@@ -49,17 +53,13 @@ common::VoidResult file_writer::write(const log_entry& entry) {
                 security::format_signature_suffix(*integrity_policy_, formatted));
         }
 
-        if (binary_mode_) {
-            // Binary mode writes the payload verbatim. Callers (for example,
-            // encrypted_writer) produce fully-framed byte streams that must
-            // not be corrupted by a trailing newline or CRLF translation.
-            file_stream_.write(formatted.data(),
-                               static_cast<std::streamsize>(formatted.size()));
-            bytes_written_.fetch_add(formatted.size());
-        } else {
-            file_stream_ << formatted << '\n';
-            bytes_written_.fetch_add(formatted.size() + 1);  // +1 for newline
+        if (!binary_mode_) {
+            formatted.push_back('\n');
         }
+
+        file_stream_.write(formatted.data(),
+                           static_cast<std::streamsize>(formatted.size()));
+        bytes_written_.fetch_add(formatted.size(), std::memory_order_relaxed);
 
         // Verify stream state
         return utils::check_stream_state(file_stream_, "write");
@@ -102,6 +102,15 @@ std::string file_writer::format_entry(const log_entry& entry) const {
     return formatter_->format(entry);
 }
 
+void file_writer::prepare_stream_buffer() {
+    if (stream_buffer_.empty()) {
+        stream_buffer_.resize(DEFAULT_STREAM_BUFFER_SIZE);
+    }
+    file_stream_.rdbuf()->pubsetbuf(
+        stream_buffer_.data(),
+        static_cast<std::streamsize>(stream_buffer_.size()));
+}
+
 common::VoidResult file_writer::open_internal() {
     // IMPORTANT: Caller must hold the mutex before calling this method
 
@@ -112,6 +121,9 @@ common::VoidResult file_writer::open_internal() {
 
         auto dir_result = utils::ensure_directory_exists(dir);
         if (dir_result.is_err()) return dir_result;
+
+        // Attach a larger I/O buffer before opening to reduce write syscalls.
+        prepare_stream_buffer();
 
         // Open file
         auto mode = append_mode_ ? std::ios::app : std::ios::trunc;
@@ -137,7 +149,7 @@ common::VoidResult file_writer::open_internal() {
             bytes_written_ = 0;
         }
 
-        is_open_ = true;
+        is_open_.store(true, std::memory_order_release);
         return common::ok();
     });
 }
@@ -145,12 +157,12 @@ common::VoidResult file_writer::open_internal() {
 void file_writer::close_internal() {
     // IMPORTANT: Caller must hold the mutex before calling this method
 
-    if (is_open_) {
+    if (is_open_.load(std::memory_order_relaxed)) {
         if (file_stream_.is_open()) {
             file_stream_.flush();
             file_stream_.close();
         }
-        is_open_ = false;
+        is_open_.store(false, std::memory_order_release);
     }
 }
 

@@ -7,9 +7,10 @@
 #include "../interfaces/log_formatter_interface.h"
 #include "../utils/time_utils.h"
 #include "../utils/string_utils.h"
-#include <sstream>
-#include <iomanip>
-#include <ctime>
+#include <charconv>
+#include <cstddef>
+#include <string>
+#include <string_view>
 
 // Use common_system's standard interface
 #include <kcenon/common/interfaces/logger_interface.h>
@@ -79,53 +80,70 @@ public:
      * @since 1.2.0
      */
     std::string format(const log_entry& entry) const override {
-        std::ostringstream oss;
+        std::string out;
+        std::size_t estimated = entry.message.size() + 64;
+        if (options_.include_source_location && entry.location) {
+            estimated += entry.location->function.size() + 32;
+        }
+        out.reserve(estimated);
 
         // Timestamp
         if (options_.include_timestamp) {
-            oss << "[" << utils::time_utils::format_timestamp(entry.timestamp) << "] ";
+            out.push_back('[');
+            utils::time_utils::append_timestamp(out, entry.timestamp);
+            out.append("] ", 2);
         }
 
         // Level (with color)
         if (options_.include_level) {
             if (options_.use_colors) {
-                oss << utils::string_utils::level_to_color(entry.level, true);
+                out.append(utils::string_utils::level_to_color_view(entry.level, true));
             }
-            oss << "[" << utils::string_utils::level_to_string(entry.level) << "] ";
+            out.push_back('[');
+            out.append(utils::string_utils::level_to_string_view(entry.level));
+            out.append("] ", 2);
             if (options_.use_colors) {
-                oss << utils::string_utils::color_reset();
+                out.append(utils::string_utils::color_reset());
             }
         }
 
         // Thread ID
         if (options_.include_thread_id && entry.thread_id) {
-            oss << "[thread:" << entry.thread_id->to_string() << "] ";
+            out.append("[thread:", 8);
+            out.append(std::string_view(*entry.thread_id));
+            out.append("] ", 2);
         }
 
         // Message
-        oss << entry.message.to_string();
+        out.append(std::string_view(entry.message));
 
         // Source location
         if (options_.include_source_location && entry.location) {
-            oss << " [";
+            out.append(" [", 2);
 
-            // Extract filename from path
-            std::string file_path = entry.location->file.to_string();
+            const std::string_view file_path(entry.location->file);
             if (!file_path.empty()) {
-                std::string filename = utils::string_utils::extract_filename(file_path);
-                oss << filename << ":" << entry.location->line;
+                out.append(utils::string_utils::extract_filename_view(file_path));
+                out.push_back(':');
+                char line_buf[16];
+                auto [ptr, ec] = std::to_chars(
+                    line_buf, line_buf + sizeof(line_buf), entry.location->line);
+                if (ec == std::errc{}) {
+                    out.append(line_buf, static_cast<std::size_t>(ptr - line_buf));
+                }
             }
 
-            // Function name
-            std::string func = entry.location->function.to_string();
+            const std::string_view func(entry.location->function);
             if (!func.empty()) {
-                oss << " in " << func << "()";
+                out.append(" in ", 4);
+                out.append(func);
+                out.append("()", 2);
             }
 
-            oss << "]";
+            out.push_back(']');
         }
 
-        return oss.str();
+        return out;
     }
 
     /**

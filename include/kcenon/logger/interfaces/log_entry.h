@@ -39,6 +39,7 @@
  */
 
 #include <string>
+#include <string_view>
 #include <chrono>
 #include <optional>
 #include <unordered_map>
@@ -110,24 +111,12 @@ struct source_location {
     small_string_128 function;
     
     /**
-     * @brief Construct source location from std::string
+     * @brief Construct source location from string views
      * @param f Source file path (default: empty)
      * @param l Line number (default: 0)
      * @param func Function name (default: empty)
      */
-    source_location(const std::string& f = "", int l = 0, const std::string& func = "")
-        : file(f), line(l), function(func) {}
-    
-    /**
-     * @brief Construct source location from C-strings
-     * @param f Source file path (default: empty)
-     * @param l Line number (default: 0)
-     * @param func Function name (default: empty)
-     * 
-     * @note This overload avoids temporary std::string creation when using
-     * __FILE__ and __FUNCTION__ macros.
-     */
-    source_location(const char* f = "", int l = 0, const char* func = "")
+    source_location(std::string_view f = {}, int l = 0, std::string_view func = {})
         : file(f), line(l), function(func) {}
 };
 
@@ -229,7 +218,7 @@ struct log_entry {
      * @since 1.0.0
      */
     log_entry(log_level lvl,
-              const std::string& msg,
+              std::string_view msg,
               std::chrono::system_clock::time_point ts = std::chrono::system_clock::now())
         : level(lvl), message(msg), timestamp(ts) {}
 
@@ -259,10 +248,10 @@ struct log_entry {
      * @since 1.0.0
      */
     log_entry(log_level lvl,
-              const std::string& msg,
-              const std::string& file,
+              std::string_view msg,
+              std::string_view file,
               int line,
-              const std::string& function,
+              std::string_view function,
               std::chrono::system_clock::time_point ts = std::chrono::system_clock::now())
         : level(lvl), message(msg), timestamp(ts),
           location(source_location{file, line, function}) {}
