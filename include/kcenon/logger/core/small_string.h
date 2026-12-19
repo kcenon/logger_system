@@ -89,6 +89,7 @@ public:
             other.data_.heap.ptr = nullptr;
             other.size_ = 0;
             other.is_small_ = true;
+            other.data_.small[0] = '\0';
         }
     }
     
@@ -132,6 +133,7 @@ public:
                 other.data_.heap.ptr = nullptr;
                 other.size_ = 0;
                 other.is_small_ = true;
+                other.data_.small[0] = '\0';
             }
         }
         return *this;
@@ -141,12 +143,17 @@ public:
      * @brief Assign from string data
      */
     void assign(const char* str, size_t len) {
+        if (str == nullptr) {
+            len = 0;
+        }
         if (len <= SSO_CAPACITY) {
             // Use small string optimization
             if (!is_small_ && data_.heap.ptr) {
                 delete[] data_.heap.ptr;
             }
-            std::memcpy(data_.small, str, len);
+            if (len > 0) {
+                std::memcpy(data_.small, str, len);
+            }
             data_.small[len] = '\0';
             size_ = len;
             is_small_ = true;
@@ -265,6 +272,9 @@ public:
      * @brief Append a string
      */
     void append(const char* str, size_t len) {
+        if (len == 0 || str == nullptr) {
+            return;
+        }
         size_t new_size = size_ + len;
         
         if (new_size <= SSO_CAPACITY && is_small_) {
@@ -393,7 +403,7 @@ private:
         capacity = capacity * 3 / 2; // 1.5x growth factor
         
         // Align to 16 bytes for better memory alignment
-        return (capacity + 15) & ~15;
+        return (capacity + size_t{15}) & ~size_t{15};
     }
     
     // Data storage
@@ -407,7 +417,8 @@ private:
             size_t capacity;
         } heap;
         
-        data_union() : small{} {}
+        // Leave small buffer uninitialized; constructors initialize small[0] = '\0'.
+        data_union() noexcept {}
     } data_;
     
     size_t size_;

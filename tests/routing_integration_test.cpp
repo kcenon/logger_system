@@ -247,6 +247,59 @@ TEST_F(RoutingIntegrationTest, HasRoutingCheck) {
     EXPECT_TRUE(test_logger->has_routing());
 }
 
+// Regression #698: logger::log(level, const std::string&) routes through async
+// collector when async_mode_ is enabled, and preserves exclusive routing rules.
+TEST_F(RoutingIntegrationTest, StringOverloadRoutesAsyncAndPreservesExclusiveRouting) {
+    // Part 1: Async queueing via log(level, const std::string&)
+    {
+        auto test_logger = std::make_unique<logger>(true, 256);
+        test_logger->add_writer("all", std::make_unique<file_writer>("test_all.log"));
+
+        // Log before start(): async collector buffers without writing yet
+        const std::string queued_msg = "Async string overload message";
+        test_logger->log(ci::log_level::info, queued_msg);
+        EXPECT_FALSE(file_contains("test_all.log", queued_msg));
+
+        test_logger->start();
+        test_logger->flush();
+        test_logger->stop();
+
+        EXPECT_TRUE(file_contains("test_all.log", queued_msg));
+    }
+
+    cleanup_test_files();
+
+    // Part 2: Exclusive routing preserved on async logger with string overload
+    {
+        routing::route_config error_route;
+        error_route.writer_names = {"errors"};
+        error_route.filter = std::make_unique<filters::exact_level_filter>(ci::log_level::error);
+
+        auto result = logger_builder()
+            .with_async(true)
+            .add_writer("all", std::make_unique<file_writer>("test_all.log"))
+            .add_writer("errors", std::make_unique<file_writer>("test_errors.log"))
+            .with_route(std::move(error_route))
+            .with_exclusive_routing(true)
+            .build();
+
+        ASSERT_TRUE(result.has_value());
+        auto& test_logger = result.value();
+
+        const std::string info_msg = "Routed async info dropped";
+        const std::string err_msg = "Routed async error delivered";
+        test_logger->log(ci::log_level::info, info_msg);
+        test_logger->log(ci::log_level::error, err_msg);
+
+        test_logger->flush();
+        test_logger->stop();
+
+        EXPECT_TRUE(file_contains("test_errors.log", err_msg));
+        EXPECT_FALSE(file_contains("test_errors.log", info_msg));
+        EXPECT_FALSE(file_contains("test_all.log", err_msg));
+    }
+}
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

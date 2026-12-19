@@ -558,3 +558,50 @@ TEST_F(ThreadSafetyTest, MemorySafetyTest) {
 
     EXPECT_EQ(total_errors.load(), 0);
 }
+
+// Regression #698: Concurrent CoW writer snapshot updates and mixed log() overloads.
+TEST_F(ThreadSafetyTest, ConcurrentCowSnapshotsAndStringOverloads) {
+    auto test_logger = std::make_shared<logger>(false);
+    test_logger->add_writer("primary", std::make_unique<file_writer>("test_concurrent.log"));
+    test_logger->start();
+
+    std::atomic<bool> stop_flag{false};
+    std::atomic<int> errors{0};
+
+    std::vector<std::thread> workers;
+    for (int t = 0; t < 4; ++t) {
+        workers.emplace_back([&, t]() {
+            int i = 0;
+            while (!stop_flag.load(std::memory_order_relaxed) && i < 250) {
+                try {
+                    const std::string msg = "CoW thread " + std::to_string(t) + " msg " + std::to_string(i);
+                    test_logger->log(ci::log_level::info, msg);
+                    test_logger->log(ci::log_level::info, std::string_view(msg));
+                } catch (...) {
+                    errors.fetch_add(1, std::memory_order_relaxed);
+                }
+                ++i;
+            }
+        });
+    }
+
+    std::thread mutator([&]() {
+        for (int i = 0; i < 20; ++i) {
+            const std::string name = "dyn_" + std::to_string(i);
+            test_logger->add_writer(name, std::make_unique<file_writer>("test_multiple.log"));
+            std::this_thread::yield();
+            test_logger->remove_writer(name);
+        }
+        stop_flag.store(true, std::memory_order_relaxed);
+    });
+
+    mutator.join();
+    for (auto& w : workers) {
+        w.join();
+    }
+
+    test_logger->flush();
+    test_logger->stop();
+
+    EXPECT_EQ(errors.load(), 0);
+}

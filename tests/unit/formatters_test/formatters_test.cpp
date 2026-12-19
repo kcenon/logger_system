@@ -15,9 +15,15 @@
 #include <kcenon/logger/formatters/template_formatter.h>
 #include <kcenon/logger/formatters/timestamp_formatter.h>
 #include <kcenon/logger/interfaces/log_entry.h>
+#include <kcenon/logger/writers/file_writer.h>
 
 #include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <limits>
 #include <string>
+#include <thread>
+#include <vector>
 
 using namespace kcenon::logger;
 using log_level = kcenon::common::interfaces::log_level;
@@ -521,4 +527,79 @@ TEST(FormatOptionsTest, SetAndGetOptions) {
     EXPECT_FALSE(retrieved.include_level);
     EXPECT_TRUE(retrieved.use_colors);
     EXPECT_TRUE(retrieved.pretty_print);
+}
+
+// Regression #700: json_formatter handles non-finite doubles, negative ints,
+// and large floating-point values without std::ostringstream.
+TEST(JsonFormatterEdgeCasesTest, FormatsNumericAndNonFiniteFields) {
+    json_formatter fmt;
+    log_entry entry(log_level::info, "numeric");
+    entry.fields = log_fields{
+        {"neg_int", int64_t{-9876543210LL}},
+        {"nan_val", std::numeric_limits<double>::quiet_NaN()},
+        {"inf_val", std::numeric_limits<double>::infinity()},
+        {"fixed_val", 3.5},
+        {"large_val", 1.0e30}
+    };
+
+    const std::string output = fmt.format(entry);
+    EXPECT_NE(output.find("\"neg_int\":-9876543210"), std::string::npos);
+    EXPECT_NE(output.find("\"nan_val\":null"), std::string::npos);
+    EXPECT_NE(output.find("\"inf_val\":null"), std::string::npos);
+    EXPECT_NE(output.find("\"fixed_val\":3.500000"), std::string::npos);
+    EXPECT_NE(output.find("\"large_val\":"), std::string::npos);
+}
+
+// Regression #700: Concurrent file_writer writes format outside mutex_ and flush
+// cleanly through the 64 KiB stream buffer.
+TEST(FileWriterPerformanceTest, ConcurrentWritesAndBufferedFlush) {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const std::filesystem::path log_path =
+        std::filesystem::temp_directory_path() /
+        ("logger_file_writer_perf_regression_" + std::to_string(stamp) + ".log");
+    std::error_code ec;
+    std::filesystem::remove(log_path, ec);
+
+    {
+        file_writer writer(log_path.string(), false);
+        ASSERT_TRUE(writer.is_open());
+
+        constexpr int kThreads = 4;
+        constexpr int kEntriesPerThread = 100;
+        std::vector<std::thread> threads;
+        threads.reserve(kThreads);
+
+        for (int t = 0; t < kThreads; ++t) {
+            threads.emplace_back([&writer, t]() {
+                for (int i = 0; i < kEntriesPerThread; ++i) {
+                    log_entry entry(
+                        log_level::info,
+                        "thread-" + std::to_string(t) + "-entry-" + std::to_string(i),
+                        "worker.cpp", 42, "run");
+                    EXPECT_TRUE(writer.write(entry).is_ok());
+                }
+            });
+        }
+
+        for (auto& th : threads) {
+            th.join();
+        }
+
+        EXPECT_TRUE(writer.flush().is_ok());
+        EXPECT_TRUE(writer.close().is_ok());
+    }
+
+    std::size_t line_count = 0;
+    {
+        std::ifstream ifs(log_path);
+        ASSERT_TRUE(ifs.is_open());
+        std::string line;
+        while (std::getline(ifs, line)) {
+            if (!line.empty()) {
+                ++line_count;
+            }
+        }
+    }
+    EXPECT_EQ(line_count, 400u);
+    std::filesystem::remove(log_path, ec);
 }
