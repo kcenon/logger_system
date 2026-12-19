@@ -553,9 +553,12 @@ TEST(JsonFormatterEdgeCasesTest, FormatsNumericAndNonFiniteFields) {
 // Regression #700: Concurrent file_writer writes format outside mutex_ and flush
 // cleanly through the 64 KiB stream buffer.
 TEST(FileWriterPerformanceTest, ConcurrentWritesAndBufferedFlush) {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const std::filesystem::path log_path =
-        std::filesystem::temp_directory_path() / "logger_file_writer_perf_regression.log";
-    std::filesystem::remove(log_path);
+        std::filesystem::temp_directory_path() /
+        ("logger_file_writer_perf_regression_" + std::to_string(stamp) + ".log");
+    std::error_code ec;
+    std::filesystem::remove(log_path, ec);
 
     {
         file_writer writer(log_path.string(), false);
@@ -586,15 +589,17 @@ TEST(FileWriterPerformanceTest, ConcurrentWritesAndBufferedFlush) {
         EXPECT_TRUE(writer.close().is_ok());
     }
 
-    std::ifstream ifs(log_path);
-    ASSERT_TRUE(ifs.is_open());
     std::size_t line_count = 0;
-    std::string line;
-    while (std::getline(ifs, line)) {
-        if (!line.empty()) {
-            ++line_count;
+    {
+        std::ifstream ifs(log_path);
+        ASSERT_TRUE(ifs.is_open());
+        std::string line;
+        while (std::getline(ifs, line)) {
+            if (!line.empty()) {
+                ++line_count;
+            }
         }
     }
     EXPECT_EQ(line_count, 400u);
-    std::filesystem::remove(log_path);
+    std::filesystem::remove(log_path, ec);
 }
