@@ -15,6 +15,7 @@
  */
 
 #include <kcenon/common/interfaces/logger_interface.h>
+#include <kcenon/logger/interfaces/log_entry.h>
 #include <kcenon/logger/interfaces/log_writer_interface.h>
 #include <kcenon/logger/logger_export.h>
 
@@ -62,6 +63,13 @@ public:
                  int line,
                  const std::string& function,
                  const std::chrono::system_clock::time_point& timestamp);
+
+    /**
+     * @brief Enqueue a pre-constructed log entry
+     * @param entry Move-only log entry to enqueue
+     * @return true if enqueued, false if the queue was full
+     */
+    bool enqueue(log_entry&& entry);
     
     /**
      * @brief Add a writer

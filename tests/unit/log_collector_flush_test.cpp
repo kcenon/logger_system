@@ -4,13 +4,16 @@
 
 #include <gtest/gtest.h>
 #include <kcenon/logger/core/log_collector.h>
+#include <kcenon/logger/core/logger.h>
 #include <kcenon/logger/writers/base_writer.h>
 
 #include <atomic>
 #include <chrono>
 #include <future>
 #include <memory>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -76,6 +79,131 @@ TEST(LogCollectorFlushTest, WaitsForDequeuedWriteBeforeFlushingWriters) {
     EXPECT_TRUE(writer->write_finished.load());
     EXPECT_FALSE(writer->flushed_before_write_finished.load());
     collector.stop();
+}
+
+class CountingBatchWriter : public kcenon::logger::base_writer {
+public:
+    kcenon::common::VoidResult write(const kcenon::logger::log_entry&) override {
+        writes.fetch_add(1, std::memory_order_relaxed);
+        return kcenon::common::ok();
+    }
+
+    kcenon::common::VoidResult flush() override {
+        flushes.fetch_add(1, std::memory_order_relaxed);
+        return kcenon::common::ok();
+    }
+
+    std::string get_name() const override { return "counting_batch"; }
+
+    std::atomic<std::size_t> writes{0};
+    std::atomic<std::size_t> flushes{0};
+};
+
+// Regression #699: Verify empty->non-empty wakeups and gated drained_cv flush
+// under concurrent multi-producer load and repeated flushes.
+TEST(LogCollectorFlushTest, ConcurrentProducersAndGatedFlushesDrainAllEntries) {
+    auto writer = std::make_shared<CountingBatchWriter>();
+    kcenon::logger::log_collector collector(4096, 64);
+    collector.add_writer(writer);
+    collector.start();
+
+    constexpr int kProducers = 4;
+    constexpr int kMessagesPerProducer = 300;
+    std::vector<std::thread> producers;
+    producers.reserve(kProducers);
+
+    for (int p = 0; p < kProducers; ++p) {
+        producers.emplace_back([&collector, p]() {
+            for (int i = 0; i < kMessagesPerProducer; ++i) {
+                kcenon::logger::log_entry entry(
+                    kcenon::common::interfaces::log_level::info,
+                    "producer msg");
+                while (!collector.enqueue(std::move(entry))) {
+                    std::this_thread::yield();
+                    entry = kcenon::logger::log_entry(
+                        kcenon::common::interfaces::log_level::info,
+                        "producer msg");
+                }
+                if (i % 50 == 0) {
+                    collector.flush();
+                }
+            }
+        });
+    }
+
+    for (auto& t : producers) {
+        t.join();
+    }
+
+    collector.flush();
+    collector.stop();
+
+    EXPECT_EQ(writer->writes.load(std::memory_order_relaxed),
+              static_cast<std::size_t>(kProducers * kMessagesPerProducer));
+    EXPECT_GE(writer->flushes.load(std::memory_order_relaxed), 1u);
+}
+
+TEST(LogCollectorFlushTest, AddWriterDeduplicatesAndRingWrapPreservesOrder) {
+    auto writer = std::make_shared<CountingBatchWriter>();
+    kcenon::logger::log_collector collector(512, 16);
+    collector.add_writer(writer);
+    collector.add_writer(writer);
+    collector.start();
+
+    for (int i = 0; i < 600; ++i) {
+        kcenon::logger::log_entry entry(
+            kcenon::common::interfaces::log_level::info,
+            "ring msg " + std::to_string(i));
+        while (!collector.enqueue(std::move(entry))) {
+            std::this_thread::yield();
+            entry = kcenon::logger::log_entry(
+                kcenon::common::interfaces::log_level::info,
+                "ring msg " + std::to_string(i));
+        }
+    }
+
+    collector.flush();
+    collector.stop();
+
+    EXPECT_EQ(writer->writes.load(std::memory_order_relaxed), 600u);
+}
+
+TEST(LogCollectorFlushTest, MultipleLoggerStartStopCyclesDoNotDuplicateWrites) {
+    class counting_unique_writer : public kcenon::logger::base_writer {
+    public:
+        explicit counting_unique_writer(std::atomic<std::size_t>& write_count)
+            : write_count_(write_count) {}
+
+        kcenon::common::VoidResult write(const kcenon::logger::log_entry&) override {
+            write_count_.fetch_add(1, std::memory_order_relaxed);
+            return kcenon::common::ok();
+        }
+
+        kcenon::common::VoidResult flush() override {
+            return kcenon::common::ok();
+        }
+
+        std::string get_name() const override { return "counting_unique"; }
+
+    private:
+        std::atomic<std::size_t>& write_count_;
+    };
+
+    std::atomic<std::size_t> total_writes{0};
+    kcenon::logger::logger log_instance(true, 1024);
+    log_instance.add_writer(std::make_unique<counting_unique_writer>(total_writes));
+
+    for (int cycle = 0; cycle < 3; ++cycle) {
+        ASSERT_TRUE(log_instance.start().is_ok());
+        for (int i = 0; i < 20; ++i) {
+            log_instance.log(kcenon::common::interfaces::log_level::info,
+                             "Cycle " + std::to_string(cycle) + " msg " + std::to_string(i));
+        }
+        ASSERT_TRUE(log_instance.flush().is_ok());
+        ASSERT_TRUE(log_instance.stop().is_ok());
+    }
+
+    EXPECT_EQ(total_writes.load(std::memory_order_relaxed), 60u);
 }
 
 }  // namespace

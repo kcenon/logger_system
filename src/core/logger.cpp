@@ -58,14 +58,24 @@ bool meets_threshold(log_level level, log_level minimum) {
 // Simple implementation class for logger PIMPL
 class logger::impl {
 public:
+    struct writer_snapshot {
+        std::vector<std::shared_ptr<log_writer_interface>> writers;
+        std::unordered_map<std::string, std::shared_ptr<log_writer_interface>> named_writers;
+    };
+
     bool async_mode_;
     std::size_t buffer_size_;
-    bool running_;
-    bool metrics_enabled_;
+    std::atomic<bool> running_{false};
+    std::atomic<bool> metrics_enabled_{false};
     std::atomic<log_level> min_level_;
-    std::vector<std::shared_ptr<log_writer_interface>> writers_;
-    std::unordered_map<std::string, std::shared_ptr<log_writer_interface>> named_writers_;  // Named writer storage
-    std::shared_mutex writers_mutex_;  // Protects writers_ and named_writers_ from concurrent modification
+    std::atomic<bool> has_filter_{false};
+    std::atomic<bool> has_sampler_{false};
+    std::atomic<bool> router_possibly_active_{false};
+#ifdef LOGGER_WITH_ANALYSIS
+    std::atomic<bool> has_analyzer_{false};
+#endif
+    std::shared_ptr<const writer_snapshot> writers_snapshot_;
+    mutable std::shared_mutex writers_mutex_;  // Protects writers_snapshot_ updates
     std::unique_ptr<backends::integration_backend> backend_;  // Integration backend
     std::unique_ptr<log_collector> collector_;  // Async log collector for async mode
     std::unique_ptr<log_filter_interface> filter_;  // Global filter for log entries
@@ -93,12 +103,11 @@ public:
     std::atomic<int> emergency_fd_{-1};  // File descriptor for emergency writes
 
     impl(bool async, std::size_t buffer_size, std::unique_ptr<backends::integration_backend> backend)
-        : async_mode_(async), buffer_size_(buffer_size), running_(false), metrics_enabled_(false),
-          min_level_(log_level::info), backend_(std::move(backend)),
+        : async_mode_(async), buffer_size_(buffer_size),
+          min_level_(log_level::info),
+          writers_snapshot_(std::make_shared<writer_snapshot>()),
+          backend_(std::move(backend)),
           router_(std::make_unique<log_router>()) {
-        // Reserve space to avoid reallocation during typical usage
-        writers_.reserve(10);
-
         // Auto-detect backend if not provided
         // Users can provide thread_system_backend or other backends via constructor
         if (!backend_) {
@@ -122,88 +131,152 @@ public:
         }
     }
 
-    /**
-     * @brief Dispatch log to writers with routing support
-     * @param level Log level
-     * @param message Log message
-     * @param file Source file
-     * @param line Source line
-     * @param function Source function
-     * @param entry Log entry for routing check
-     */
-    void dispatch_to_writers(log_level level,
-                            const std::string& message,
-                            const std::string& file,
-                            int line,
-                            const std::string& function,
-                            const log_entry& entry) {
-#ifdef LOGGER_WITH_ANALYSIS
-        // Real-time analysis if analyzer is set
-        {
-            std::shared_lock<std::shared_mutex> lock(analyzer_mutex_);
-            if (realtime_analyzer_) {
-                analysis::analyzed_log_entry analyzed_entry;
-                analyzed_entry.level = level;
-                analyzed_entry.message = message;
-                analyzed_entry.timestamp = entry.timestamp;
-                analyzed_entry.source_file = file;
-                analyzed_entry.source_line = line;
-                analyzed_entry.function_name = function;
-                realtime_analyzer_->analyze(analyzed_entry);
+    std::shared_ptr<const writer_snapshot> snapshot_writers() const {
+        std::shared_lock<std::shared_mutex> lock(writers_mutex_);
+        return writers_snapshot_;
+    }
+
+    bool passes_filter_and_sampler(const log_entry& entry) const {
+        if (has_filter_.load(std::memory_order_relaxed)) {
+            std::shared_lock<std::shared_mutex> filter_lock(filter_mutex_);
+            if (filter_ && !filter_->should_log(entry)) {
+                return false;
             }
         }
+
+        if (has_sampler_.load(std::memory_order_relaxed)) {
+            std::shared_lock<std::shared_mutex> sampler_lock(sampler_mutex_);
+            if (sampler_ && sampler_->is_enabled() && !sampler_->should_sample(entry)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+#ifdef LOGGER_WITH_ANALYSIS
+    void run_analyzer_if_enabled(const log_entry& entry) const {
+        if (!has_analyzer_.load(std::memory_order_relaxed)) {
+            return;
+        }
+        std::shared_lock<std::shared_mutex> lock(analyzer_mutex_);
+        if (realtime_analyzer_) {
+            analysis::analyzed_log_entry analyzed_entry;
+            analyzed_entry.level = entry.level;
+            analyzed_entry.message = entry.message.to_string();
+            analyzed_entry.timestamp = entry.timestamp;
+            if (entry.location) {
+                analyzed_entry.source_file = entry.location->file.to_string();
+                analyzed_entry.source_line = entry.location->line;
+                analyzed_entry.function_name = entry.location->function.to_string();
+            } else {
+                analyzed_entry.source_line = 0;
+            }
+            realtime_analyzer_->analyze(analyzed_entry);
+        }
+    }
 #endif  // LOGGER_WITH_ANALYSIS
 
-        // Check routing rules
+    void dispatch_routed_writers(const log_entry& entry,
+                                 const std::vector<std::string>& routed_writer_names) const {
+        if (routed_writer_names.empty()) {
+            return;
+        }
+        auto snap = snapshot_writers();
+        if (!snap) {
+            return;
+        }
+        for (const auto& writer_name : routed_writer_names) {
+            auto it = snap->named_writers.find(writer_name);
+            if (it != snap->named_writers.end() && it->second) {
+                it->second->write(entry);
+            }
+        }
+    }
+
+    /**
+     * @brief Dispatch log entry to writers with routing support while preserving metadata
+     * @param entry Log entry containing message, level, timestamp, and optional metadata
+     */
+    void dispatch_to_writers(const log_entry& entry) const {
         std::vector<std::string> routed_writer_names;
         bool is_exclusive = false;
-        {
+        if (router_possibly_active_.load(std::memory_order_relaxed)) {
             std::shared_lock<std::shared_mutex> lock(router_mutex_);
             if (router_) {
-                routed_writer_names = router_->get_writers_for_log(entry);
                 is_exclusive = router_->is_exclusive_routing();
+                if (is_exclusive) {
+                    routed_writer_names = router_->get_writers_for_log(entry);
+                }
             }
         }
 
-        auto now = std::chrono::system_clock::now();
-
         if (is_exclusive) {
-            // Exclusive mode: only send to matched routes
-            // If no routes match, message is dropped (exclusive mode behavior)
-            if (!routed_writer_names.empty()) {
-                std::unordered_map<std::string, std::shared_ptr<log_writer_interface>> local_named_writers;
-                {
-                    std::shared_lock<std::shared_mutex> lock(writers_mutex_);
-                    local_named_writers = named_writers_;
-                }
-
-                // Create log_entry for routing
-                log_entry entry(level, message, file, line, function, now);
-
-                for (const auto& writer_name : routed_writer_names) {
-                    auto it = local_named_writers.find(writer_name);
-                    if (it != local_named_writers.end() && it->second) {
-                        it->second->write(entry);
-                    }
-                }
-            }
-            // No matched routes in exclusive mode = drop message
+            // Exclusive mode: only send to matched routes (drop if none match)
+            dispatch_routed_writers(entry, routed_writer_names);
         } else {
-            // Non-exclusive mode: send to all writers
-            std::vector<std::shared_ptr<log_writer_interface>> local_writers;
-            {
-                std::shared_lock<std::shared_mutex> lock(writers_mutex_);
-                local_writers = writers_;
+            // Non-exclusive mode: send to all writers via immutable CoW snapshot
+            auto snap = snapshot_writers();
+            if (!snap) {
+                return;
             }
-
-            // Create log_entry once for all writers
-            log_entry entry(level, message, file, line, function, now);
-
-            for (auto& writer : local_writers) {
+            for (const auto& writer : snap->writers) {
                 if (writer) {
                     writer->write(entry);
                 }
             }
+        }
+    }
+
+    void emit_entry(log_entry&& entry) const {
+#ifdef LOGGER_WITH_ANALYSIS
+        run_analyzer_if_enabled(entry);
+#endif  // LOGGER_WITH_ANALYSIS
+
+        if (async_mode_ && collector_) {
+            if (router_possibly_active_.load(std::memory_order_relaxed)) {
+                bool is_exclusive = false;
+                std::vector<std::string> routed_writer_names;
+                {
+                    std::shared_lock<std::shared_mutex> lock(router_mutex_);
+                    if (router_) {
+                        is_exclusive = router_->is_exclusive_routing();
+                        if (is_exclusive) {
+                            routed_writer_names = router_->get_writers_for_log(entry);
+                        }
+                    }
+                }
+                if (is_exclusive) {
+                    dispatch_routed_writers(entry, routed_writer_names);
+                    return;
+                }
+            }
+            collector_->enqueue(std::move(entry));
+            return;
+        }
+
+        dispatch_to_writers(entry);
+    }
+
+    void log_entry_internal(log_entry&& entry) const {
+        if (!passes_filter_and_sampler(entry)) {
+            return;
+        }
+
+        const bool record_metrics = metrics_enabled_.load(std::memory_order_relaxed);
+        std::chrono::high_resolution_clock::time_point start_time;
+        if (record_metrics) {
+            start_time = std::chrono::high_resolution_clock::now();
+        }
+
+        emit_entry(std::move(entry));
+
+        if (record_metrics) {
+            const auto end_time = std::chrono::high_resolution_clock::now();
+            const auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                end_time - start_time);
+            metrics::record_message_logged(
+                static_cast<std::uint64_t>(std::max<std::int64_t>(0, duration.count())));
         }
     }
 };
@@ -214,52 +287,54 @@ logger::logger(bool async, std::size_t buffer_size, std::unique_ptr<backends::in
 }
 
 logger::~logger() {
-    if (pimpl_ && pimpl_->running_) {
+    if (pimpl_ && pimpl_->running_.load(std::memory_order_acquire)) {
         stop();
     }
 }
 
 common::VoidResult logger::start() {
-    if (pimpl_ && !pimpl_->running_) {
-        pimpl_->running_ = true;
-
-        // Start async collector if in async mode
-        if (pimpl_->async_mode_ && pimpl_->collector_) {
-            // Register all existing writers with the collector
-            {
-                std::shared_lock<std::shared_mutex> lock(pimpl_->writers_mutex_);
-                for (const auto& writer : pimpl_->writers_) {
-                    if (writer) {
-                        pimpl_->collector_->add_writer(writer);
+    if (pimpl_) {
+        bool expected = false;
+        if (pimpl_->running_.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
+            // Start async collector if in async mode
+            if (pimpl_->async_mode_ && pimpl_->collector_) {
+                // Register all existing writers with the collector
+                auto snap = pimpl_->snapshot_writers();
+                if (snap) {
+                    for (const auto& writer : snap->writers) {
+                        if (writer) {
+                            pimpl_->collector_->add_writer(writer);
+                        }
                     }
                 }
-            }
 
-            // Start the background processing thread
-            pimpl_->collector_->start();
+                // Start the background processing thread
+                pimpl_->collector_->start();
+            }
         }
     }
     return common::ok();
 }
 
 common::VoidResult logger::stop() {
-    if (pimpl_ && pimpl_->running_) {
+    if (pimpl_ && pimpl_->running_.load(std::memory_order_acquire)) {
         // Stop async collector if in async mode
         // The collector's stop() drains the queue and flushes writers automatically
         if (pimpl_->async_mode_ && pimpl_->collector_) {
             pimpl_->collector_->stop();
+            pimpl_->collector_->clear_writers();
         } else {
             // Synchronous mode: manually flush writers
             flush();
         }
 
-        pimpl_->running_ = false;
+        pimpl_->running_.store(false, std::memory_order_release);
     }
     return common::ok();
 }
 
 bool logger::is_running() const {
-    return pimpl_ && pimpl_->running_;
+    return pimpl_ && pimpl_->running_.load(std::memory_order_acquire);
 }
 
 common::VoidResult logger::add_writer(log_writer_ptr writer) {
@@ -268,11 +343,14 @@ common::VoidResult logger::add_writer(log_writer_ptr writer) {
 
         {
             std::lock_guard<std::shared_mutex> lock(pimpl_->writers_mutex_);
-            pimpl_->writers_.push_back(shared_writer);
+            auto next = std::make_shared<impl::writer_snapshot>(*pimpl_->writers_snapshot_);
+            next->writers.push_back(shared_writer);
+            pimpl_->writers_snapshot_ = std::move(next);
         }
 
         // Register with collector if in async mode and running
-        if (pimpl_->async_mode_ && pimpl_->collector_ && pimpl_->running_) {
+        if (pimpl_->async_mode_ && pimpl_->collector_ &&
+            pimpl_->running_.load(std::memory_order_acquire)) {
             pimpl_->collector_->add_writer(shared_writer);
         }
     }
@@ -297,14 +375,17 @@ common::VoidResult logger::add_writer(const std::string& name, log_writer_ptr wr
 
     {
         std::lock_guard<std::shared_mutex> lock(pimpl_->writers_mutex_);
-        pimpl_->writers_.push_back(shared_writer);
+        auto next = std::make_shared<impl::writer_snapshot>(*pimpl_->writers_snapshot_);
+        next->writers.push_back(shared_writer);
         if (!name.empty()) {
-            pimpl_->named_writers_[name] = shared_writer;
+            next->named_writers[name] = shared_writer;
         }
+        pimpl_->writers_snapshot_ = std::move(next);
     }
 
     // Register with collector if in async mode and running
-    if (pimpl_->async_mode_ && pimpl_->collector_ && pimpl_->running_) {
+    if (pimpl_->async_mode_ && pimpl_->collector_ &&
+        pimpl_->running_.load(std::memory_order_acquire)) {
         pimpl_->collector_->add_writer(shared_writer);
     }
 
@@ -315,8 +396,7 @@ common::VoidResult logger::clear_writers() {
     if (pimpl_) {
         {
             std::lock_guard<std::shared_mutex> lock(pimpl_->writers_mutex_);
-            pimpl_->writers_.clear();
-            pimpl_->named_writers_.clear();
+            pimpl_->writers_snapshot_ = std::make_shared<impl::writer_snapshot>();
         }
 
         // Clear collectors writers if in async mode
@@ -334,21 +414,24 @@ bool logger::remove_writer(const std::string& name) {
 
     std::lock_guard<std::shared_mutex> lock(pimpl_->writers_mutex_);
 
-    auto it = pimpl_->named_writers_.find(name);
-    if (it == pimpl_->named_writers_.end()) {
+    auto it = pimpl_->writers_snapshot_->named_writers.find(name);
+    if (it == pimpl_->writers_snapshot_->named_writers.end()) {
         return false;
     }
 
     auto writer_to_remove = it->second;
+    auto next = std::make_shared<impl::writer_snapshot>(*pimpl_->writers_snapshot_);
 
-    // Remove from named_writers_ map
-    pimpl_->named_writers_.erase(it);
+    // Remove from named_writers map
+    next->named_writers.erase(name);
 
-    // Remove from writers_ vector
-    auto vec_it = std::find(pimpl_->writers_.begin(), pimpl_->writers_.end(), writer_to_remove);
-    if (vec_it != pimpl_->writers_.end()) {
-        pimpl_->writers_.erase(vec_it);
+    // Remove from writers vector
+    auto vec_it = std::find(next->writers.begin(), next->writers.end(), writer_to_remove);
+    if (vec_it != next->writers.end()) {
+        next->writers.erase(vec_it);
     }
+
+    pimpl_->writers_snapshot_ = std::move(next);
 
     // Note: Cannot remove from collector's writers list as it doesn't support removal
     // The writer will be skipped during iteration if it's no longer valid
@@ -361,10 +444,13 @@ log_writer_interface* logger::get_writer(const std::string& name) {
         return nullptr;
     }
 
-    std::shared_lock<std::shared_mutex> lock(pimpl_->writers_mutex_);
+    auto snap = pimpl_->snapshot_writers();
+    if (!snap) {
+        return nullptr;
+    }
 
-    auto it = pimpl_->named_writers_.find(name);
-    if (it != pimpl_->named_writers_.end() && it->second) {
+    auto it = snap->named_writers.find(name);
+    if (it != snap->named_writers.end() && it->second) {
         return it->second.get();
     }
 
@@ -377,172 +463,45 @@ log_writer_interface* logger::get_writer(const std::string& name) {
 
 common::VoidResult logger::log(common::interfaces::log_level level,
                                const std::string& message) {
-    if (!pimpl_ || !meets_threshold(level, pimpl_->min_level_.load())) {
+    if (!pimpl_ || !meets_threshold(level, pimpl_->min_level_.load(std::memory_order_relaxed))) {
         return common::ok();
     }
 
-    // Create log entry for filtering and routing
-    log_entry entry(level, message);
-
-    // Apply filter if set
-    {
-        std::shared_lock<std::shared_mutex> filter_lock(pimpl_->filter_mutex_);
-        if (pimpl_->filter_) {
-            if (!pimpl_->filter_->should_log(entry)) {
-                return common::ok();  // Message filtered out (not an error)
-            }
-        }
-    }
-
-    // Apply sampling if set
-    {
-        std::shared_lock<std::shared_mutex> sampler_lock(pimpl_->sampler_mutex_);
-        if (pimpl_->sampler_ && pimpl_->sampler_->is_enabled()) {
-            if (!pimpl_->sampler_->should_sample(entry)) {
-                return common::ok();  // Message sampled out (not an error)
-            }
-        }
-    }
-
-    // Record metrics if enabled
-    auto start_time = std::chrono::high_resolution_clock::now();
-
-    // Synchronous path: dispatch with routing support
-    pimpl_->dispatch_to_writers(level, message, "", 0, "", entry);
-
-    // Update metrics after logging
-    if (pimpl_->metrics_enabled_) {
-        auto end_time = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end_time - start_time);
-        metrics::record_message_logged(duration.count());
-    }
-
+    pimpl_->log_entry_internal(log_entry(level, std::string_view(message)));
     return common::ok();
 }
 
 common::VoidResult logger::log(common::interfaces::log_level level,
                                std::string_view message,
                                const common::source_location& loc) {
-    if (!pimpl_ || !meets_threshold(level, pimpl_->min_level_.load())) {
+    if (!pimpl_ || !meets_threshold(level, pimpl_->min_level_.load(std::memory_order_relaxed))) {
         return common::ok();
     }
 
-    std::string msg_str(message);
-    std::string file_str(loc.file_name());
-    int line = loc.line();
-    std::string func_str(loc.function_name());
-
-    // Create log entry for filtering and routing
-    log_entry entry(level, msg_str, file_str, line, func_str);
-
-    // Apply filter if set
-    {
-        std::shared_lock<std::shared_mutex> filter_lock(pimpl_->filter_mutex_);
-        if (pimpl_->filter_) {
-            if (!pimpl_->filter_->should_log(entry)) {
-                return common::ok();  // Message filtered out
-            }
-        }
-    }
-
-    // Apply sampling if set
-    {
-        std::shared_lock<std::shared_mutex> sampler_lock(pimpl_->sampler_mutex_);
-        if (pimpl_->sampler_ && pimpl_->sampler_->is_enabled()) {
-            if (!pimpl_->sampler_->should_sample(entry)) {
-                return common::ok();  // Message sampled out
-            }
-        }
-    }
-
-    // Record metrics if enabled
-    auto start_time = std::chrono::high_resolution_clock::now();
-
-    // Use async path if in async mode
-    if (pimpl_->async_mode_ && pimpl_->collector_) {
-        // Enqueue to collector for background processing
-        auto now = std::chrono::system_clock::now();
-        pimpl_->collector_->enqueue(level, msg_str, file_str, line, func_str, now);
-
-        // Update metrics if enabled (async path is much faster)
-        if (pimpl_->metrics_enabled_) {
-            auto end_time = std::chrono::high_resolution_clock::now();
-            auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end_time - start_time);
-            metrics::record_message_logged(duration.count());
-        }
-        return common::ok();
-    }
-
-    // Synchronous path: dispatch with routing support
-    pimpl_->dispatch_to_writers(level, msg_str, file_str, line, func_str, entry);
-
-    // Update metrics after logging
-    if (pimpl_->metrics_enabled_) {
-        auto end_time = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end_time - start_time);
-        metrics::record_message_logged(duration.count());
-    }
-
+    const char* file = loc.file_name() ? loc.file_name() : "";
+    const char* func = loc.function_name() ? loc.function_name() : "";
+    pimpl_->log_entry_internal(log_entry(
+        level, message, std::string_view(file),
+        static_cast<int>(loc.line()), std::string_view(func)));
     return common::ok();
 }
 
 common::VoidResult logger::log(const common::interfaces::log_entry& entry) {
-    if (!pimpl_ || !meets_threshold(entry.level, pimpl_->min_level_.load())) {
+    if (!pimpl_ || !meets_threshold(entry.level, pimpl_->min_level_.load(std::memory_order_relaxed))) {
         return common::ok();
     }
 
-    std::string msg_str(entry.message);
-    std::string file_str(entry.file);
-    int line = entry.line;
-    std::string func_str(entry.function);
-
-    // Create log entry for filtering and routing
-    log_entry internal_entry(entry.level, msg_str, file_str, line, func_str);
-
-    // Apply filter if set
-    {
-        std::shared_lock<std::shared_mutex> filter_lock(pimpl_->filter_mutex_);
-        if (pimpl_->filter_) {
-            if (!pimpl_->filter_->should_log(internal_entry)) {
-                return common::ok();
-            }
-        }
-    }
-
-    // Apply sampling if set
-    {
-        std::shared_lock<std::shared_mutex> sampler_lock(pimpl_->sampler_mutex_);
-        if (pimpl_->sampler_ && pimpl_->sampler_->is_enabled()) {
-            if (!pimpl_->sampler_->should_sample(internal_entry)) {
-                return common::ok();
-            }
-        }
-    }
-
-    // Record metrics if enabled
-    auto start_time = std::chrono::high_resolution_clock::now();
-
-    // Use async path if in async mode
-    if (pimpl_->async_mode_ && pimpl_->collector_) {
-        auto now = std::chrono::system_clock::now();
-        pimpl_->collector_->enqueue(entry.level, msg_str, file_str, line, func_str, now);
-
-        if (pimpl_->metrics_enabled_) {
-            auto end_time = std::chrono::high_resolution_clock::now();
-            auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end_time - start_time);
-            metrics::record_message_logged(duration.count());
-        }
-        return common::ok();
-    }
-
-    // Synchronous path: dispatch with routing support
-    pimpl_->dispatch_to_writers(entry.level, msg_str, file_str, line, func_str, internal_entry);
-
-    // Update metrics after logging
-    if (pimpl_->metrics_enabled_) {
-        auto end_time = std::chrono::high_resolution_clock::now();
-        auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end_time - start_time);
-        metrics::record_message_logged(duration.count());
+    const auto ts = (entry.timestamp.time_since_epoch().count() != 0)
+                        ? entry.timestamp
+                        : std::chrono::system_clock::now();
+    if (!entry.file.empty() || entry.line != 0 || !entry.function.empty()) {
+        pimpl_->log_entry_internal(log_entry(
+            entry.level, std::string_view(entry.message),
+            std::string_view(entry.file), entry.line,
+            std::string_view(entry.function), ts));
+    } else {
+        pimpl_->log_entry_internal(log_entry(
+            entry.level, std::string_view(entry.message), ts));
     }
 
     return common::ok();
@@ -584,15 +543,12 @@ common::VoidResult logger::flush() {
         pimpl_->collector_->flush();
     } else {
         // Synchronous mode: manually flush writers
-        std::vector<std::shared_ptr<log_writer_interface>> local_writers;
-        {
-            std::shared_lock<std::shared_mutex> lock(pimpl_->writers_mutex_);
-            local_writers = pimpl_->writers_;
-        }
-
-        for (auto& writer : local_writers) {
-            if (writer) {
-                writer->flush();
+        auto snap = pimpl_->snapshot_writers();
+        if (snap) {
+            for (const auto& writer : snap->writers) {
+                if (writer) {
+                    writer->flush();
+                }
             }
         }
     }
@@ -605,7 +561,7 @@ common::VoidResult logger::enable_metrics_collection(bool enable) {
         return make_logger_void_result(logger_error_code::invalid_argument, "Logger not initialized");
     }
 
-    pimpl_->metrics_enabled_ = enable;
+    pimpl_->metrics_enabled_.store(enable, std::memory_order_relaxed);
     if (!enable) {
         metrics::g_logger_stats.reset();
     }
@@ -614,7 +570,7 @@ common::VoidResult logger::enable_metrics_collection(bool enable) {
 }
 
 bool logger::is_metrics_collection_enabled() const {
-    return pimpl_ && pimpl_->metrics_enabled_;
+    return pimpl_ && pimpl_->metrics_enabled_.load(std::memory_order_relaxed);
 }
 
 result<logger_metrics> logger::get_current_metrics() const {
@@ -624,7 +580,7 @@ result<logger_metrics> logger::get_current_metrics() const {
             "Logger not initialized"};
     }
 
-    if (!pimpl_->metrics_enabled_) {
+    if (!pimpl_->metrics_enabled_.load(std::memory_order_relaxed)) {
         return result<logger_metrics>{
             logger_error_code::invalid_argument,
             "Metrics collection is not enabled"};
@@ -664,6 +620,7 @@ void logger::set_filter(std::unique_ptr<log_filter_interface> filter) {
     if (pimpl_) {
         std::lock_guard<std::shared_mutex> lock(pimpl_->filter_mutex_);
         pimpl_->filter_ = std::move(filter);
+        pimpl_->has_filter_.store(pimpl_->filter_ != nullptr, std::memory_order_relaxed);
     }
 }
 
@@ -681,6 +638,7 @@ log_router& logger::get_router() {
     if (!pimpl_) {
         throw std::runtime_error("Logger not initialized");
     }
+    pimpl_->router_possibly_active_.store(true, std::memory_order_relaxed);
     std::shared_lock<std::shared_mutex> lock(pimpl_->router_mutex_);
     return *pimpl_->router_;
 }
@@ -697,6 +655,7 @@ void logger::set_router(std::unique_ptr<log_router> router) {
     if (pimpl_ && router) {
         std::lock_guard<std::shared_mutex> lock(pimpl_->router_mutex_);
         pimpl_->router_ = std::move(router);
+        pimpl_->router_possibly_active_.store(true, std::memory_order_relaxed);
     }
 }
 
@@ -725,38 +684,19 @@ structured_log_builder logger::log_structured(log_level level) {
     return structured_log_builder(
         level,
         [this, level](log_entry&& entry) {
-            if (!pimpl_ || !meets_threshold(level, pimpl_->min_level_.load())) {
+            if (!pimpl_ || !meets_threshold(level, pimpl_->min_level_.load(std::memory_order_relaxed))) {
                 return;
             }
 
             // Apply filter if set
-            {
+            if (pimpl_->has_filter_.load(std::memory_order_relaxed)) {
                 std::shared_lock<std::shared_mutex> filter_lock(pimpl_->filter_mutex_);
-                if (pimpl_->filter_) {
-                    if (!pimpl_->filter_->should_log(entry)) {
-                        return;
-                    }
+                if (pimpl_->filter_ && !pimpl_->filter_->should_log(entry)) {
+                    return;
                 }
             }
 
-            // Dispatch to writers
-            std::string file_str;
-            int line = 0;
-            std::string func_str;
-            if (entry.location) {
-                file_str = entry.location->file.to_string();
-                line = entry.location->line;
-                func_str = entry.location->function.to_string();
-            }
-
-            pimpl_->dispatch_to_writers(
-                entry.level,
-                entry.message.to_string(),
-                file_str,
-                line,
-                func_str,
-                entry
-            );
+            pimpl_->emit_entry(std::move(entry));
         },
         ctx_fields.empty() ? nullptr : &ctx_fields
     );
@@ -787,6 +727,7 @@ void logger::set_realtime_analyzer(std::unique_ptr<analysis::realtime_log_analyz
     if (pimpl_) {
         std::lock_guard<std::shared_mutex> lock(pimpl_->analyzer_mutex_);
         pimpl_->realtime_analyzer_ = std::move(analyzer);
+        pimpl_->has_analyzer_.store(pimpl_->realtime_analyzer_ != nullptr, std::memory_order_relaxed);
     }
 }
 
@@ -823,6 +764,7 @@ void logger::set_sampler(std::unique_ptr<sampling::log_sampler> sampler) {
     if (pimpl_) {
         std::lock_guard<std::shared_mutex> lock(pimpl_->sampler_mutex_);
         pimpl_->sampler_ = std::move(sampler);
+        pimpl_->has_sampler_.store(pimpl_->sampler_ != nullptr, std::memory_order_relaxed);
     }
 }
 

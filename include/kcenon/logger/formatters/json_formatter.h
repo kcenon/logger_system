@@ -8,11 +8,15 @@
 #include "../interfaces/log_formatter_interface.h"
 #include "../utils/time_utils.h"
 #include "../utils/string_utils.h"
+#include <charconv>
 #include <cmath>
-#include <sstream>
-#include <iomanip>
+#include <cstddef>
+#include <cstdio>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <variant>
+#include <version>
 
 // Use common_system's standard interface
 #include <kcenon/common/interfaces/logger_interface.h>
@@ -100,89 +104,139 @@ public:
      * @since 1.2.0
      */
     std::string format(const log_entry& entry) const override {
-        std::ostringstream oss;
-        const char* indent = options_.pretty_print ? "  " : "";
-        const char* newline = options_.pretty_print ? "\n" : "";
+        const std::string_view indent = options_.pretty_print ? "  " : "";
+        const std::string_view newline = options_.pretty_print ? "\n" : "";
 
-        oss << "{" << newline;
+        std::string out;
+        std::size_t estimated = entry.message.size() + 128;
+        if (entry.fields) {
+            estimated += entry.fields->size() * 32;
+        }
+        out.reserve(estimated);
+
+        out.push_back('{');
+        out.append(newline);
 
         bool first = true;
+        auto begin_field = [&](std::string_view key) {
+            if (!first) {
+                out.push_back(',');
+                out.append(newline);
+            }
+            out.append(indent);
+            out.push_back('"');
+            out.append(key);
+            out.append("\":", 2);
+            first = false;
+        };
 
         // Timestamp (ISO 8601)
         if (options_.include_timestamp) {
-            if (!first) oss << "," << newline;
-            oss << indent << "\"timestamp\":\"" << utils::time_utils::format_iso8601(entry.timestamp) << "\"";
-            first = false;
+            begin_field("timestamp");
+            out.push_back('"');
+            utils::time_utils::append_iso8601(out, entry.timestamp);
+            out.push_back('"');
         }
 
         // Level
         if (options_.include_level) {
-            if (!first) oss << "," << newline;
-            oss << indent << "\"level\":\"" << utils::string_utils::level_to_string(entry.level) << "\"";
-            first = false;
+            begin_field("level");
+            out.push_back('"');
+            out.append(utils::string_utils::level_to_string_view(entry.level));
+            out.push_back('"');
         }
 
         // Thread ID
         if (options_.include_thread_id && entry.thread_id) {
-            if (!first) oss << "," << newline;
-            oss << indent << "\"thread_id\":\"" << utils::string_utils::escape_json(entry.thread_id->to_string()) << "\"";
-            first = false;
+            begin_field("thread_id");
+            out.push_back('"');
+            utils::string_utils::append_escaped_json(out, std::string_view(*entry.thread_id));
+            out.push_back('"');
         }
 
         // Message (always include)
-        if (!first) oss << "," << newline;
-        oss << indent << "\"message\":\"" << utils::string_utils::escape_json(entry.message.to_string()) << "\"";
-        first = false;
+        begin_field("message");
+        out.push_back('"');
+        utils::string_utils::append_escaped_json(out, std::string_view(entry.message));
+        out.push_back('"');
 
         // Source location
         if (options_.include_source_location && entry.location) {
-            std::string file_path = entry.location->file.to_string();
+            const std::string_view file_path(entry.location->file);
             if (!file_path.empty()) {
-                oss << "," << newline << indent << "\"file\":\"" << utils::string_utils::escape_json(file_path) << "\"";
+                begin_field("file");
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, file_path);
+                out.push_back('"');
             }
 
             if (entry.location->line > 0) {
-                oss << "," << newline << indent << "\"line\":" << entry.location->line;
+                begin_field("line");
+                append_integer(out, entry.location->line);
             }
 
-            std::string func = entry.location->function.to_string();
+            const std::string_view func(entry.location->function);
             if (!func.empty()) {
-                oss << "," << newline << indent << "\"function\":\"" << utils::string_utils::escape_json(func) << "\"";
+                begin_field("function");
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, func);
+                out.push_back('"');
             }
         }
 
         // Category (if present)
         if (entry.category) {
-            std::string cat = entry.category->to_string();
+            const std::string_view cat(*entry.category);
             if (!cat.empty()) {
-                oss << "," << newline << indent << "\"category\":\"" << utils::string_utils::escape_json(cat) << "\"";
+                begin_field("category");
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, cat);
+                out.push_back('"');
             }
         }
 
         // OpenTelemetry context (if present)
         if (entry.otel_ctx && entry.otel_ctx->is_valid()) {
             if (!entry.otel_ctx->trace_id.empty()) {
-                oss << "," << newline << indent << "\"trace_id\":\"" << utils::string_utils::escape_json(entry.otel_ctx->trace_id) << "\"";
+                begin_field("trace_id");
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, entry.otel_ctx->trace_id);
+                out.push_back('"');
             }
             if (!entry.otel_ctx->span_id.empty()) {
-                oss << "," << newline << indent << "\"span_id\":\"" << utils::string_utils::escape_json(entry.otel_ctx->span_id) << "\"";
+                begin_field("span_id");
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, entry.otel_ctx->span_id);
+                out.push_back('"');
             }
             if (!entry.otel_ctx->trace_flags.empty()) {
-                oss << "," << newline << indent << "\"trace_flags\":\"" << utils::string_utils::escape_json(entry.otel_ctx->trace_flags) << "\"";
+                begin_field("trace_flags");
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, entry.otel_ctx->trace_flags);
+                out.push_back('"');
             }
         }
 
         // Structured fields (if present)
         if (entry.fields && !entry.fields->empty()) {
             for (const auto& [key, value] : *entry.fields) {
-                oss << "," << newline << indent << "\"" << utils::string_utils::escape_json(key) << "\":";
-                format_value(oss, value);
+                if (!first) {
+                    out.push_back(',');
+                    out.append(newline);
+                }
+                out.append(indent);
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, key);
+                out.append("\":", 2);
+                format_value(out, value);
+                first = false;
             }
         }
 
-        oss << newline << "}";
+        out.append(newline);
+        out.push_back('}');
 
-        return oss.str();
+        return out;
     }
 
     /**
@@ -196,28 +250,85 @@ public:
     }
 
 private:
+#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+    template <typename T>
+    static constexpr bool has_float_to_chars_v = requires(char* first, char* last, T value) {
+        std::to_chars(first, last, value, std::chars_format::fixed, 6);
+    };
+#else
+    template <typename T>
+    static constexpr bool has_float_to_chars_v = false;
+#endif
+
+    template <typename IntT>
+    static void append_integer(std::string& out, IntT value) {
+        char buf[32];
+        auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), value);
+        if (ec == std::errc{}) {
+            out.append(buf, static_cast<std::size_t>(ptr - buf));
+        }
+    }
+
+    static void append_double(std::string& out, double value) {
+        if (!std::isfinite(value)) {
+            out.append("null", 4);
+            return;
+        }
+        if constexpr (has_float_to_chars_v<double>) {
+            char buf[64];
+            auto [ptr, ec] = std::to_chars(
+                buf, buf + sizeof(buf), value, std::chars_format::fixed, 6);
+            if (ec == std::errc{}) {
+                out.append(buf, static_cast<std::size_t>(ptr - buf));
+                return;
+            }
+            if (ec == std::errc::value_too_large) {
+                std::string large(512, '\0');
+                auto [lptr, lec] = std::to_chars(
+                    large.data(), large.data() + large.size(), value,
+                    std::chars_format::fixed, 6);
+                if (lec == std::errc{}) {
+                    out.append(large.data(), static_cast<std::size_t>(lptr - large.data()));
+                    return;
+                }
+            }
+        }
+        char buf[64];
+        const int n = std::snprintf(buf, sizeof(buf), "%.6f", value);
+        if (n > 0) {
+            const auto needed = static_cast<std::size_t>(n);
+            if (needed < sizeof(buf)) {
+                out.append(buf, needed);
+            } else {
+                std::string large(needed + 1, '\0');
+                const int n2 = std::snprintf(large.data(), large.size(), "%.6f", value);
+                if (n2 > 0) {
+                    out.append(large.data(), static_cast<std::size_t>(n2));
+                }
+            }
+        }
+    }
+
     /**
      * @brief Format a log_value to JSON
-     * @param oss Output stream
+     * @param out Output string
      * @param value Value to format
      */
-    static void format_value(std::ostringstream& oss, const log_value& value) {
-        std::visit([&oss](const auto& v) {
+    static void format_value(std::string& out, const log_value& value) {
+        std::visit([&out](const auto& v) {
             using T = std::decay_t<decltype(v)>;
             if constexpr (std::is_same_v<T, std::string>) {
-                oss << "\"" << utils::string_utils::escape_json(v) << "\"";
+                out.push_back('"');
+                utils::string_utils::append_escaped_json(out, v);
+                out.push_back('"');
             } else if constexpr (std::is_same_v<T, bool>) {
-                oss << (v ? "true" : "false");
+                out.append(v ? "true" : "false");
             } else if constexpr (std::is_same_v<T, int64_t>) {
-                oss << v;
+                append_integer(out, v);
             } else if constexpr (std::is_same_v<T, double>) {
-                if (!std::isfinite(v)) {
-                    oss << "null";
-                } else {
-                    oss << std::fixed << std::setprecision(6) << v;
-                }
+                append_double(out, v);
             } else {
-                oss << v;
+                append_integer(out, v);
             }
         }, value);
     }
