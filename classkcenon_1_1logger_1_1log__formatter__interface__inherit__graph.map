@@ -1,0 +1,20 @@
+<map id="kcenon::logger::log_formatter_interface" name="kcenon::logger::log_formatter_interface">
+<area shape="rect" id="Node000001" title="Abstract interface for log message formatters." alt="" coords="544,5,746,184"/>
+<area shape="rect" id="Node000002" href="$classkcenon_1_1logger_1_1base__formatter.html" title="Base implementation for log formatters." alt="" coords="219,310,378,489"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="529,150,470,188,412,234,379,271,349,312,345,309,374,268,409,230,467,184,533,147"/>
+<area shape="rect" id="Node000004" href="$classkcenon_1_1logger_1_1json__formatter.html" title="JSON formatter for structured logging." alt="" coords="370,615,515,838"/>
+<area shape="poly" id="edge5_Node000001_Node000004" title=" " alt="" coords="530,154,490,189,472,210,457,233,437,279,423,328,414,378,409,429,411,528,421,616,416,615,405,528,404,429,408,378,417,327,432,277,452,231,468,207,487,185,534,150"/>
+<area shape="rect" id="Node000006" href="$classkcenon_1_1logger_1_1logfmt__formatter.html" title="Formatter that outputs logfmt&#45;structured log messages." alt="" coords="467,288,643,511"/>
+<area shape="poly" id="edge6_Node000001_Node000006" title=" " alt="" coords="616,196,590,289,585,287,613,200"/>
+<area shape="rect" id="Node000007" href="$classkcenon_1_1logger_1_1raw__formatter.html" title="Formatter that returns log_entry.message verbatim." alt="" coords="667,321,808,478"/>
+<area shape="poly" id="edge7_Node000001_Node000007" title=" " alt="" coords="678,196,717,322,711,321,675,201"/>
+<area shape="rect" id="Node000008" href="$classkcenon_1_1logger_1_1template__formatter.html" title="Customizable formatter using template strings with placeholders." alt="" coords="832,232,1024,567"/>
+<area shape="poly" id="edge8_Node000001_Node000008" title=" " alt="" coords="758,172,822,230,834,246,829,245,818,234,757,177"/>
+<area shape="rect" id="Node000009" href="$classkcenon_1_1logger_1_1timestamp__formatter.html" title="Default formatter with human&#45;readable timestamp format." alt="" coords="1048,332,1234,466"/>
+<area shape="poly" id="edge9_Node000001_Node000009" title=" " alt="" coords="760,113,829,130,901,154,972,187,1038,230,1062,252,1082,278,1115,333,1110,332,1078,281,1058,256,1034,234,970,192,899,159,827,135,761,118"/>
+<area shape="rect" id="Node000003" href="$classkcenon_1_1logger_1_1compact__formatter.html" title="Compact formatter for minimal output." alt="" coords="5,671,176,782"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="237,500,128,673,123,670,232,503"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="345,500,397,616,391,615,343,505"/>
+<area shape="rect" id="Node000005" href="$classkcenon_1_1logger_1_1plain__formatter.html" title="Simple plain text formatter." alt="" coords="200,671,347,782"/>
+<area shape="poly" id="edge4_Node000002_Node000005" title=" " alt="" coords="293,502,280,672,275,670,289,505"/>
+</map>

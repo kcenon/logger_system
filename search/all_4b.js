@@ -1,0 +1,8 @@
+var searchData=
+[
+  ['마이그레이션_0',['마이그레이션',['../md_docs_2advanced_2ASYNC__WRITERS_8kr.html#autotoc_md176',1,'큐 가득 참 마이그레이션'],['../md_docs_2guides_2MIGRATION__GUIDE_8kr.html#autotoc_md2076',1,'1. 네임스페이스 마이그레이션'],['../md_docs_2guides_2MIGRATION__GUIDE_8kr.html#autotoc_md2077',1,'2. 인터페이스 마이그레이션'],['../md_docs_2guides_2MIGRATION__GUIDE_8kr.html#autotoc_md2078',1,'3. Result 타입 마이그레이션'],['../md_docs_2guides_2MIGRATION__GUIDE_8kr.html#autotoc_md2074',1,'v2.x에서 v3.0으로 마이그레이션'],['../md_docs_2guides_2MIGRATION__GUIDE_8kr.html#autotoc_md2083',1,'v2.x → v3.0 마이그레이션']]],
+  ['마이그레이션_20가이드_1',['마이그레이션 가이드',['../md_docs_2guides_2MIGRATION__GUIDE_8kr.html#autotoc_md2065',1,'로거 시스템 마이그레이션 가이드'],['../md_docs_2advanced_2ASYNC__WRITERS_8kr.html#autotoc_md174',1,'마이그레이션 가이드'],['../md_docs_2CHANGELOG_8kr.html#autotoc_md1135',1,'마이그레이션 가이드'],['../md_docs_2CHANGELOG_8kr.html#autotoc_md1172',1,'마이그레이션 가이드'],['../md_docs_2CHANGELOG_8kr.html#autotoc_md1176',1,'마이그레이션 가이드'],['../md_docs_2CHANGELOG_8kr.html#autotoc_md1181',1,'마이그레이션 가이드'],['../md_docs_2CHANGELOG_8kr.html#autotoc_md1194',1,'마이그레이션 가이드'],['../md_docs_2CHANGELOG_8kr.html#autotoc_md1201',1,'마이그레이션 가이드'],['../md_docs_2CHANGELOG_8kr.html#autotoc_md1222',1,'마이그레이션 가이드'],['../md_docs_2advanced_2STRUCTURE_8kr.html#autotoc_md625',1,'🔄 마이그레이션 가이드']]],
+  ['마이그레이션_20스크립트_20실행_2',['Step 4: 마이그레이션 스크립트 실행',['../md_docs_2advanced_2STRUCTURE_8kr.html#autotoc_md629',1,'']]],
+  ['마이그레이션_20체크리스트_3',['마이그레이션 체크리스트',['../md_docs_2guides_2MIGRATION__GUIDE_8kr.html#autotoc_md2082',1,'']]],
+  ['마이그레이션_20issue_20248_202025_2012_2022_4',['Deprecated common_system API 마이그레이션 (Issue #248) - 2025-12-22',['../md_docs_2CHANGELOG_8kr.html#autotoc_md1174',1,'']]]
+];
