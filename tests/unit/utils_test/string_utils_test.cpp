@@ -100,6 +100,21 @@ TEST(StringUtilsTest, EscapeJsonPlainText) {
     EXPECT_EQ(string_utils::escape_json("hello world"), "hello world");
 }
 
+// Regression #700: escape_json fast path preserves UTF-8 and handles mixed escapes.
+TEST(StringUtilsTest, EscapeJsonMixedAndUtf8FastAndSlowPath) {
+    // High-bit UTF-8 bytes (>= 0x80) pass through unchanged on fast path.
+    const std::string utf8_plain = "caf\xC3\xA9 123";
+    EXPECT_EQ(string_utils::escape_json(utf8_plain), utf8_plain);
+
+    // Mixed plain span + control char + quote + slash + trailing span.
+    const std::string mixed = "pre\x07\"mid/end\\";
+    EXPECT_EQ(string_utils::escape_json(mixed), "pre\\u0007\\\"mid\\/end\\\\");
+
+    // Control byte 0x1F boundary
+    const std::string ctrl(1, '\x1f');
+    EXPECT_EQ(string_utils::escape_json(ctrl), "\\u001f");
+}
+
 // =============================================================================
 // escape_xml
 // =============================================================================

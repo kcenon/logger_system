@@ -253,3 +253,37 @@ TEST_F(LogEntryTest, WriterPtrTypeAlias) {
     using ptr_type = decltype(log_writer_ptr());
     EXPECT_TRUE((std::is_same_v<ptr_type, std::unique_ptr<log_writer_interface>>));
 }
+
+// Regression #700: small_string leaves SSO buffer uninitialized except small[0] = '\0',
+// resets moved-from heap state to valid empty string, and guards null/empty assign/append.
+TEST_F(LogEntryTest, SmallStringUninitializedSsoAndMoveSafety) {
+    small_string_256 def;
+    EXPECT_TRUE(def.empty());
+    EXPECT_STREQ(def.c_str(), "");
+    EXPECT_EQ(def.data()[0], '\0');
+
+    small_string_64 null_assigned;
+    null_assigned.assign(nullptr, 5);
+    EXPECT_TRUE(null_assigned.empty());
+    EXPECT_STREQ(null_assigned.c_str(), "");
+    null_assigned.append(nullptr, 3);
+    EXPECT_TRUE(null_assigned.empty());
+
+    std::string long_payload(128, 'z');
+    small_string_64 src(long_payload);
+    EXPECT_FALSE(src.is_small());
+
+    small_string_64 moved(std::move(src));
+    EXPECT_EQ(moved.to_string(), long_payload);
+    EXPECT_TRUE(src.is_small());
+    EXPECT_TRUE(src.empty());
+    EXPECT_STREQ(src.c_str(), "");
+
+    small_string_64 src2(long_payload);
+    small_string_64 dst("tiny");
+    dst = std::move(src2);
+    EXPECT_EQ(dst.to_string(), long_payload);
+    EXPECT_TRUE(src2.is_small());
+    EXPECT_TRUE(src2.empty());
+    EXPECT_STREQ(src2.c_str(), "");
+}

@@ -10,9 +10,9 @@
 
 #pragma once
 
+#include <cstddef>
 #include <string>
-#include <sstream>
-#include <iomanip>
+#include <string_view>
 
 // Use common_system's standard interface
 #include <kcenon/common/interfaces/logger_interface.h>
@@ -31,6 +31,24 @@ using log_level = common::interfaces::log_level;
 class string_utils {
 public:
     /**
+     * @brief Convert log level to human-readable string_view
+     * @param level Log level to convert
+     * @return Static string_view representation of log level
+     *
+     * @note Zero-allocation, constexpr, thread-safe, and stateless.
+     */
+    static constexpr std::string_view level_to_string_view(log_level level) noexcept {
+        if (level == log_level::critical) return "CRITICAL";
+        if (level == log_level::error)    return "ERROR";
+        if (level == log_level::warning)  return "WARNING";
+        if (level == log_level::info)     return "INFO";
+        if (level == log_level::debug)    return "DEBUG";
+        if (level == log_level::trace)    return "TRACE";
+        if (level == log_level::off)      return "OFF";
+        return "UNKNOWN";
+    }
+
+    /**
      * @brief Convert log level to human-readable string
      * @param level Log level to convert
      * @return String representation of log level
@@ -40,16 +58,30 @@ public:
      * @note Thread-safe and stateless.
      */
     static std::string level_to_string(log_level level) {
-        switch (level) {
-            case log_level::critical:  return "CRITICAL";
-            case log_level::error:     return "ERROR";
-            case log_level::warning:   return "WARNING";
-            case log_level::info:      return "INFO";
-            case log_level::debug:     return "DEBUG";
-            case log_level::trace:     return "TRACE";
-            case log_level::off:       return "OFF";
+        return std::string(level_to_string_view(level));
+    }
+
+    /**
+     * @brief Convert log level to ANSI color code string_view
+     * @param level Log level to convert
+     * @param use_colors Whether to return colors (if false, returns empty view)
+     * @return ANSI escape sequence view for the log level color
+     *
+     * @note Zero-allocation, constexpr, thread-safe, and stateless.
+     */
+    static constexpr std::string_view level_to_color_view(log_level level, bool use_colors = true) noexcept {
+        if (!use_colors) {
+            return {};
         }
-        return "UNKNOWN";
+
+        if (level == log_level::critical) return "\033[1;35m"; // Bright Magenta
+        if (level == log_level::error)    return "\033[1;31m"; // Bright Red
+        if (level == log_level::warning)  return "\033[1;33m"; // Bright Yellow
+        if (level == log_level::info)     return "\033[1;32m"; // Bright Green
+        if (level == log_level::debug)    return "\033[1;36m"; // Bright Cyan
+        if (level == log_level::trace)    return "\033[37m";   // White
+        if (level == log_level::off)      return "\033[90m";   // Dark Gray
+        return {};
     }
 
     /**
@@ -70,20 +102,7 @@ public:
      * @note Thread-safe and stateless.
      */
     static std::string level_to_color(log_level level, bool use_colors = true) {
-        if (!use_colors) {
-            return "";
-        }
-
-        switch (level) {
-            case log_level::critical:  return "\033[1;35m"; // Bright Magenta
-            case log_level::error:     return "\033[1;31m"; // Bright Red
-            case log_level::warning:   return "\033[1;33m"; // Bright Yellow
-            case log_level::info:      return "\033[1;32m"; // Bright Green
-            case log_level::debug:     return "\033[1;36m"; // Bright Cyan
-            case log_level::trace:     return "\033[37m";   // White
-            case log_level::off:       return "\033[90m";   // Dark Gray
-        }
-        return "";
+        return std::string(level_to_color_view(level, use_colors));
     }
 
     /**
@@ -97,45 +116,93 @@ public:
     }
 
     /**
+     * @brief Append JSON-escaped text directly into destination string
+     * @param out Destination buffer
+     * @param str Source string_view to escape
+     *
+     * @note Uses a fast scan path that performs a single bulk append when no
+     *       characters require escaping.
+     */
+    static void append_escaped_json(std::string& out, std::string_view str) {
+        std::size_t first_special = 0;
+        const std::size_t len = str.size();
+        while (first_special < len && !needs_json_escape(str[first_special])) {
+            ++first_special;
+        }
+
+        if (first_special == len) {
+            out.append(str);
+            return;
+        }
+
+        if (first_special > 0) {
+            out.append(str.data(), first_special);
+        }
+
+        static constexpr char kHexDigits[] = "0123456789abcdef";
+        std::size_t chunk_start = first_special;
+        for (std::size_t i = first_special; i < len; ++i) {
+            const char c = str[i];
+            if (!needs_json_escape(c)) {
+                continue;
+            }
+            if (i > chunk_start) {
+                out.append(str.data() + chunk_start, i - chunk_start);
+            }
+            switch (c) {
+                case '"':  out.append("\\\"", 2); break;
+                case '\\': out.append("\\\\", 2); break;
+                case '/':  out.append("\\/", 2); break;
+                case '\b': out.append("\\b", 2); break;
+                case '\f': out.append("\\f", 2); break;
+                case '\n': out.append("\\n", 2); break;
+                case '\r': out.append("\\r", 2); break;
+                case '\t': out.append("\\t", 2); break;
+                default: {
+                    const auto uc = static_cast<unsigned char>(c);
+                    const char esc[6] = {
+                        '\\', 'u', '0', '0',
+                        kHexDigits[(uc >> 4) & 0x0F],
+                        kHexDigits[uc & 0x0F]
+                    };
+                    out.append(esc, 6);
+                    break;
+                }
+            }
+            chunk_start = i + 1;
+        }
+        if (chunk_start < len) {
+            out.append(str.data() + chunk_start, len - chunk_start);
+        }
+    }
+
+    /**
      * @brief Escape special characters for JSON
      * @param str String to escape
      * @return JSON-escaped string safe for inclusion in JSON documents
      *
      * Escaped characters:
-     * - " → \"
-     * - \ → \\
-     * - / → \/
-     * - \b, \f, \n, \r, \t → respective escape sequences
-     * - Control characters (0x00-0x1F) → \uXXXX
+     * - quote, backslash, forward slash
+     * - backspace, form feed, newline, carriage return, tab
+     * - Control characters (0x00-0x1F) as uXXXX hex escapes
      *
      * @note Thread-safe. Creates a new string with escaped content.
      * @note Compatible with JSON parsers and log aggregation systems.
      */
-    static std::string escape_json(const std::string& str) {
-        std::ostringstream oss;
-        for (char c : str) {
-            switch (c) {
-                case '"':  oss << "\\\""; break;
-                case '\\': oss << "\\\\"; break;
-                case '/':  oss << "\\/"; break;
-                case '\b': oss << "\\b"; break;
-                case '\f': oss << "\\f"; break;
-                case '\n': oss << "\\n"; break;
-                case '\r': oss << "\\r"; break;
-                case '\t': oss << "\\t"; break;
-                default:
-                    // Handle control characters
-                    if (c >= 0 && c < 0x20) {
-                        oss << "\\u"
-                            << std::hex << std::setw(4) << std::setfill('0')
-                            << static_cast<int>(c);
-                    } else {
-                        oss << c;
-                    }
-                    break;
-            }
+    static std::string escape_json(std::string_view str) {
+        const std::size_t len = str.size();
+        std::size_t first_special = 0;
+        while (first_special < len && !needs_json_escape(str[first_special])) {
+            ++first_special;
         }
-        return oss.str();
+        if (first_special == len) {
+            return std::string(str);
+        }
+
+        std::string out;
+        out.reserve(len + 8);
+        append_escaped_json(out, str);
+        return out;
     }
 
     /**
@@ -144,27 +211,72 @@ public:
      * @return XML-escaped string safe for inclusion in XML documents
      *
      * Escaped characters:
-     * - & → &amp;
-     * - < → &lt;
-     * - > → &gt;
-     * - " → &quot;
-     * - ' → &apos;
+     * - & -> &amp;
+     * - < -> &lt;
+     * - > -> &gt;
+     * - " -> &quot;
+     * - ' -> &apos;
      *
      * @note Thread-safe. Creates a new string with escaped content.
      */
-    static std::string escape_xml(const std::string& str) {
-        std::ostringstream oss;
-        for (char c : str) {
-            switch (c) {
-                case '&':  oss << "&amp;"; break;
-                case '<':  oss << "&lt;"; break;
-                case '>':  oss << "&gt;"; break;
-                case '"':  oss << "&quot;"; break;
-                case '\'': oss << "&apos;"; break;
-                default:   oss << c; break;
+    static std::string escape_xml(std::string_view str) {
+        std::size_t first_special = 0;
+        const std::size_t len = str.size();
+        while (first_special < len) {
+            const char c = str[first_special];
+            if (c == '&' || c == '<' || c == '>' || c == '"' || c == '\'') {
+                break;
             }
+            ++first_special;
         }
-        return oss.str();
+        if (first_special == len) {
+            return std::string(str);
+        }
+
+        std::string out;
+        out.reserve(len + 8);
+        if (first_special > 0) {
+            out.append(str.data(), first_special);
+        }
+        std::size_t chunk_start = first_special;
+        for (std::size_t i = first_special; i < len; ++i) {
+            std::string_view rep;
+            switch (str[i]) {
+                case '&':  rep = "&amp;"; break;
+                case '<':  rep = "&lt;"; break;
+                case '>':  rep = "&gt;"; break;
+                case '"':  rep = "&quot;"; break;
+                case '\'': rep = "&apos;"; break;
+                default:   continue;
+            }
+            if (i > chunk_start) {
+                out.append(str.data() + chunk_start, i - chunk_start);
+            }
+            out.append(rep);
+            chunk_start = i + 1;
+        }
+        if (chunk_start < len) {
+            out.append(str.data() + chunk_start, len - chunk_start);
+        }
+        return out;
+    }
+
+    /**
+     * @brief Extract filename view from full file path without allocation
+     * @param file_path Full path to file (may include directories)
+     * @return Filename view without directory components
+     */
+    static constexpr std::string_view extract_filename_view(std::string_view file_path) noexcept {
+        if (file_path.empty()) {
+            return file_path;
+        }
+
+        const size_t pos = file_path.find_last_of("/\\");
+        if (pos != std::string_view::npos) {
+            return file_path.substr(pos + 1);
+        }
+
+        return file_path;
     }
 
     /**
@@ -173,24 +285,15 @@ public:
      * @return Just the filename without directory components
      *
      * Examples:
-     * - "/path/to/file.cpp" → "file.cpp"
-     * - "C:\\path\\to\\file.cpp" → "file.cpp"
-     * - "file.cpp" → "file.cpp"
+     * - "/path/to/file.cpp" -> "file.cpp"
+     * - "C:\\path\\to\\file.cpp" -> "file.cpp"
+     * - "file.cpp" -> "file.cpp"
      *
      * @note Works with both Unix (/) and Windows (\) path separators.
      * @note Thread-safe.
      */
-    static std::string extract_filename(const std::string& file_path) {
-        if (file_path.empty()) {
-            return file_path;
-        }
-
-        size_t pos = file_path.find_last_of("/\\");
-        if (pos != std::string::npos) {
-            return file_path.substr(pos + 1);
-        }
-
-        return file_path;
+    static std::string extract_filename(std::string_view file_path) {
+        return std::string(extract_filename_view(file_path));
     }
 
     /**
@@ -277,6 +380,12 @@ public:
         }
 
         return result;
+    }
+
+private:
+    static constexpr bool needs_json_escape(char c) noexcept {
+        const auto uc = static_cast<unsigned char>(c);
+        return uc < 0x20 || c == '"' || c == '\\' || c == '/';
     }
 };
 

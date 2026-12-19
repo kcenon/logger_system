@@ -10,7 +10,9 @@
 #include <chrono>
 #include <future>
 #include <memory>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -76,6 +78,68 @@ TEST(LogCollectorFlushTest, WaitsForDequeuedWriteBeforeFlushingWriters) {
     EXPECT_TRUE(writer->write_finished.load());
     EXPECT_FALSE(writer->flushed_before_write_finished.load());
     collector.stop();
+}
+
+class CountingBatchWriter : public kcenon::logger::base_writer {
+public:
+    kcenon::common::VoidResult write(const kcenon::logger::log_entry&) override {
+        writes.fetch_add(1, std::memory_order_relaxed);
+        return kcenon::common::ok();
+    }
+
+    kcenon::common::VoidResult flush() override {
+        flushes.fetch_add(1, std::memory_order_relaxed);
+        return kcenon::common::ok();
+    }
+
+    std::string get_name() const override { return "counting_batch"; }
+
+    std::atomic<std::size_t> writes{0};
+    std::atomic<std::size_t> flushes{0};
+};
+
+// Regression #699: Verify empty->non-empty wakeups and gated drained_cv flush
+// under concurrent multi-producer load and repeated flushes.
+TEST(LogCollectorFlushTest, ConcurrentProducersAndGatedFlushesDrainAllEntries) {
+    auto writer = std::make_shared<CountingBatchWriter>();
+    kcenon::logger::log_collector collector(4096, 64);
+    collector.add_writer(writer);
+    collector.start();
+
+    constexpr int kProducers = 4;
+    constexpr int kMessagesPerProducer = 300;
+    std::vector<std::thread> producers;
+    producers.reserve(kProducers);
+
+    for (int p = 0; p < kProducers; ++p) {
+        producers.emplace_back([&collector, p]() {
+            for (int i = 0; i < kMessagesPerProducer; ++i) {
+                kcenon::logger::log_entry entry(
+                    kcenon::common::interfaces::log_level::info,
+                    "producer msg");
+                while (!collector.enqueue(std::move(entry))) {
+                    std::this_thread::yield();
+                    entry = kcenon::logger::log_entry(
+                        kcenon::common::interfaces::log_level::info,
+                        "producer msg");
+                }
+                if (i % 50 == 0) {
+                    collector.flush();
+                }
+            }
+        });
+    }
+
+    for (auto& t : producers) {
+        t.join();
+    }
+
+    collector.flush();
+    collector.stop();
+
+    EXPECT_EQ(writer->writes.load(std::memory_order_relaxed),
+              static_cast<std::size_t>(kProducers * kMessagesPerProducer));
+    EXPECT_GE(writer->flushes.load(std::memory_order_relaxed), 1u);
 }
 
 }  // namespace

@@ -82,15 +82,19 @@ rotating_file_writer::rotating_file_writer(const std::string& filename,
 }
 
 common::VoidResult rotating_file_writer::write(const log_entry& entry) {
+    if (!is_open_.load(std::memory_order_acquire)) {
+        return make_logger_void_result(logger_error_code::file_write_failed, "File stream is not open");
+    }
+
+    // Format outside the writer mutex to reduce contention.
+    std::string formatted = format_entry(entry);
+
     std::lock_guard<std::mutex> lock(get_mutex());
 
     // Check precondition
     if (!file_stream_.is_open()) {
         return make_logger_void_result(logger_error_code::file_write_failed, "File stream is not open");
     }
-
-    // Format and write - preserves all structured fields
-    std::string formatted = format_entry(entry);
 
     // Apply integrity signature (Issue #612) if the parent file_writer
     // was configured with a policy. We reach into the parent's protected
@@ -101,8 +105,10 @@ common::VoidResult rotating_file_writer::write(const log_entry& entry) {
             security::format_signature_suffix(*integrity_policy_, formatted));
     }
 
-    file_stream_ << formatted << '\n';
-    bytes_written_.fetch_add(formatted.size() + 1);
+    formatted.push_back('\n');
+    file_stream_.write(formatted.data(),
+                       static_cast<std::streamsize>(formatted.size()));
+    bytes_written_.fetch_add(formatted.size(), std::memory_order_relaxed);
 
     // Verify stream state
     if (file_stream_.fail()) {
@@ -181,11 +187,16 @@ void rotating_file_writer::perform_rotation() {
         auto dir_result = utils::ensure_directory_exists(dir);
         if (dir_result.is_err()) return dir_result;
 
+        prepare_stream_buffer();
+
         auto mode = append_mode_ ? std::ios::app : std::ios::trunc;
         file_stream_.open(filename_, std::ios::out | mode);
 
         if (file_stream_.is_open()) {
             bytes_written_ = 0;
+            is_open_.store(true, std::memory_order_release);
+        } else {
+            is_open_.store(false, std::memory_order_release);
         }
 
         return common::ok();

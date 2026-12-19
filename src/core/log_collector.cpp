@@ -20,6 +20,7 @@
 
 #include "../impl/async/jthread_compat.h"
 
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
@@ -27,7 +28,9 @@
 #include <memory>
 #include <mutex>
 #include <queue>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace kcenon::logger {
@@ -43,22 +46,26 @@ using log_level = common::interfaces::log_level;
  * the impl object starts destruction, preventing use-after-free bugs.
  */
 struct log_collector_shared_state {
+    using writer_list = std::vector<std::weak_ptr<log_writer_interface>>;
+
     std::queue<log_entry> queue;
     mutable std::mutex queue_mutex;
     std::condition_variable drained_cv;
     bool processing_batch = false;  // Protected by queue_mutex, like queue.
+    std::size_t flush_waiters = 0;  // Protected by queue_mutex.
 #if LOGGER_HAS_JTHREAD
     std::condition_variable_any queue_cv;  // Works with stop_token
 #else
     std::condition_variable queue_cv;       // Standard condition variable
 #endif
-    std::vector<std::weak_ptr<log_writer_interface>> writers;
+    std::shared_ptr<const writer_list> writers_snapshot;
     std::mutex writers_mutex;
     const std::size_t batch_size;
     const std::size_t buffer_size;
 
     explicit log_collector_shared_state(std::size_t buffer_sz, std::size_t batch_sz)
-        : batch_size(batch_sz)
+        : writers_snapshot(std::make_shared<writer_list>())
+        , batch_size(batch_sz)
         , buffer_size(buffer_sz) {}
 };
 
@@ -128,7 +135,45 @@ public:
         return running_.load(std::memory_order_acquire);
     }
 
+    static void resolve_writers(
+        const std::shared_ptr<log_collector_shared_state>& state,
+        std::vector<std::shared_ptr<log_writer_interface>>& resolved_writers) {
+        resolved_writers.clear();
+        if (!state) {
+            return;
+        }
+
+        std::shared_ptr<const log_collector_shared_state::writer_list> weak_writers;
+        {
+            std::lock_guard<std::mutex> lock(state->writers_mutex);
+            weak_writers = state->writers_snapshot;
+        }
+
+        if (!weak_writers || weak_writers->empty()) {
+            return;
+        }
+
+        resolved_writers.reserve(weak_writers->size());
+        for (const auto& weak_writer : *weak_writers) {
+            if (auto writer = weak_writer.lock()) {
+                resolved_writers.push_back(std::move(writer));
+            }
+        }
+    }
+
 private:
+    static void extract_batch_locked(
+        const std::shared_ptr<log_collector_shared_state>& state,
+        std::vector<log_entry>& batch) {
+        const std::size_t count = std::min(state->batch_size, state->queue.size());
+        batch.reserve(count);
+        while (!state->queue.empty() && batch.size() < state->batch_size) {
+            batch.push_back(std::move(state->queue.front()));
+            state->queue.pop();
+        }
+        state->processing_batch = !batch.empty();
+    }
+
 #if LOGGER_HAS_JTHREAD
     static void worker_loop(std::shared_ptr<log_collector_shared_state> state,
                            std::stop_token stop_token) {
@@ -136,8 +181,12 @@ private:
             return;
         }
 
+        std::vector<log_entry> batch;
+        batch.reserve(state->batch_size);
+        std::vector<std::shared_ptr<log_writer_interface>> resolved_writers;
+
         while (!stop_token.stop_requested()) {
-            std::vector<log_entry> batch;
+            batch.clear();
 
             {
                 std::unique_lock<std::mutex> lock(state->queue_mutex);
@@ -157,17 +206,11 @@ private:
                     continue;
                 }
 
-                // Extract batch from queue
-                batch.reserve(std::min(state->batch_size, state->queue.size()));
-                while (!state->queue.empty() && batch.size() < state->batch_size) {
-                    batch.push_back(std::move(state->queue.front()));
-                    state->queue.pop();
-                }
-                state->processing_batch = true;
+                extract_batch_locked(state, batch);
             }
 
             // Process batch outside the lock
-            process_batch(state, batch);
+            process_batch(state, batch, resolved_writers);
         }
     }
 #else
@@ -177,8 +220,12 @@ private:
             return;
         }
 
+        std::vector<log_entry> batch;
+        batch.reserve(state->batch_size);
+        std::vector<std::shared_ptr<log_writer_interface>> resolved_writers;
+
         while (!stop.stop_requested()) {
-            std::vector<log_entry> batch;
+            batch.clear();
 
             {
                 std::unique_lock<std::mutex> lock(state->queue_mutex);
@@ -198,58 +245,40 @@ private:
                     continue;
                 }
 
-                // Extract batch from queue
-                batch.reserve(std::min(state->batch_size, state->queue.size()));
-                while (!state->queue.empty() && batch.size() < state->batch_size) {
-                    batch.push_back(std::move(state->queue.front()));
-                    state->queue.pop();
-                }
-                state->processing_batch = true;
+                extract_batch_locked(state, batch);
             }
 
             // Process batch outside the lock
-            process_batch(state, batch);
+            process_batch(state, batch, resolved_writers);
         }
     }
 #endif
 
-    static void process_batch(const std::shared_ptr<log_collector_shared_state>& state,
-                              const std::vector<log_entry>& batch) {
+    static void process_batch(
+        const std::shared_ptr<log_collector_shared_state>& state,
+        const std::vector<log_entry>& batch,
+        std::vector<std::shared_ptr<log_writer_interface>>& resolved_writers) {
+        resolve_writers(state, resolved_writers);
+
         for (const auto& entry : batch) {
-            write_to_all(state, entry);
-        }
-        {
-            std::lock_guard<std::mutex> lock(state->queue_mutex);
-            state->processing_batch = false;
-        }
-        state->drained_cv.notify_all();
-    }
-
-    static void write_to_all(const std::shared_ptr<log_collector_shared_state>& state,
-                            const log_entry& entry) {
-        if (!state) {
-            return;
-        }
-
-        // Snapshot writers under lock
-        std::vector<std::shared_ptr<log_writer_interface>> writers_snapshot;
-        {
-            std::lock_guard<std::mutex> lock(state->writers_mutex);
-            writers_snapshot.reserve(state->writers.size());
-            for (auto& weak_writer : state->writers) {
-                if (auto writer = weak_writer.lock()) {
-                    writers_snapshot.push_back(writer);
+            for (const auto& writer : resolved_writers) {
+                try {
+                    writer->write(entry);
+                } catch (...) {
+                    // Swallow exceptions to prevent thread termination
                 }
             }
         }
+        resolved_writers.clear();
 
-        // Write to all writers without holding mutex
-        for (auto& writer : writers_snapshot) {
-            try {
-                writer->write(entry);
-            } catch (...) {
-                // Swallow exceptions to prevent thread termination
-            }
+        bool should_notify = false;
+        {
+            std::lock_guard<std::mutex> lock(state->queue_mutex);
+            state->processing_batch = false;
+            should_notify = (state->flush_waiters > 0 && state->queue.empty());
+        }
+        if (should_notify) {
+            state->drained_cv.notify_all();
         }
     }
 
@@ -276,33 +305,42 @@ public:
                  int line,
                  const std::string& function,
                  const std::chrono::system_clock::time_point& timestamp) {
+        // Construct log_entry outside queue_mutex to minimize lock hold time.
+        log_entry entry(level, std::string_view(message), timestamp);
+        if (!file.empty() || line != 0 || !function.empty()) {
+            entry.location.emplace(std::string_view(file), line, std::string_view(function));
+        }
+        return enqueue(std::move(entry));
+    }
+
+    bool enqueue(log_entry&& entry) {
+        bool full = false;
+        bool was_empty = false;
         {
             std::lock_guard<std::mutex> lock(state_->queue_mutex);
 
-            // Check if queue is full
             if (state_->queue.size() >= state_->buffer_size) {
-                // Track dropped message
-                std::uint64_t dropped = dropped_messages_.fetch_add(1, std::memory_order_relaxed) + 1;
-
-                // Log warning periodically (every 100 dropped messages) to avoid spam
-                if (dropped % 100 == 1) {
-                    std::fprintf(stderr, "[WARNING] Log queue full: %llu messages dropped total\n",
-                               static_cast<unsigned long long>(dropped));
-                }
-
-                return false;
+                full = true;
+            } else {
+                was_empty = state_->queue.empty();
+                state_->queue.push(std::move(entry));
             }
-
-            // Create log_entry with optional source location
-            log_entry entry(level, message, timestamp);
-            if (!file.empty() || line != 0 || !function.empty()) {
-                entry.location = source_location{file, line, function};
-            }
-            state_->queue.push(std::move(entry));
         }
 
-        // Notify worker thread
-        if (worker_) {
+        if (full) {
+            const std::uint64_t dropped =
+                dropped_messages_.fetch_add(1, std::memory_order_relaxed) + 1;
+
+            // Log warning periodically (every 100 dropped messages) to avoid spam
+            if (dropped % 100 == 1) {
+                std::fprintf(stderr, "[WARNING] Log queue full: %llu messages dropped total\n",
+                           static_cast<unsigned long long>(dropped));
+            }
+            return false;
+        }
+
+        // Notify worker only on empty -> non-empty transitions outside the lock
+        if (was_empty && worker_) {
             worker_->notify_work();
         }
         return true;
@@ -313,12 +351,16 @@ public:
             return;
         }
         std::lock_guard<std::mutex> lock(state_->writers_mutex);
-        state_->writers.push_back(writer);
+        auto next = std::make_shared<log_collector_shared_state::writer_list>(
+            *state_->writers_snapshot);
+        next->push_back(std::move(writer));
+        state_->writers_snapshot = std::move(next);
     }
 
     void clear_writers() {
         std::lock_guard<std::mutex> lock(state_->writers_mutex);
-        state_->writers.clear();
+        state_->writers_snapshot =
+            std::make_shared<log_collector_shared_state::writer_list>();
     }
 
     void start() {
@@ -345,9 +387,17 @@ public:
         // Flushing writers earlier can leave those writes buffered after return.
         {
             std::unique_lock<std::mutex> lock(state_->queue_mutex);
-            state_->drained_cv.wait(lock, [this] {
-                return state_->queue.empty() && !state_->processing_batch;
-            });
+            if (!state_->queue.empty() || state_->processing_batch) {
+                ++state_->flush_waiters;
+                struct waiter_guard {
+                    std::size_t& count;
+                    ~waiter_guard() { --count; }
+                } guard{state_->flush_waiters};
+
+                state_->drained_cv.wait(lock, [this] {
+                    return state_->queue.empty() && !state_->processing_batch;
+                });
+            }
         }
 
         // Flush all writers
@@ -361,66 +411,51 @@ public:
 
 private:
     void drain_queue() {
-        std::queue<log_entry> remaining;
+        std::vector<log_entry> remaining;
         {
             std::lock_guard<std::mutex> lock(state_->queue_mutex);
-            std::swap(remaining, state_->queue);
+            remaining.reserve(state_->queue.size());
+            while (!state_->queue.empty()) {
+                remaining.push_back(std::move(state_->queue.front()));
+                state_->queue.pop();
+            }
             state_->processing_batch = !remaining.empty();
         }
 
-        // Process remaining entries
-        while (!remaining.empty()) {
-            auto entry = std::move(remaining.front());
-            remaining.pop();
-            write_to_all(entry);
-        }
-        {
-            std::lock_guard<std::mutex> lock(state_->queue_mutex);
-            state_->processing_batch = false;
-        }
-        state_->drained_cv.notify_all();
-    }
-
-    void flush_writers() {
-        std::vector<std::shared_ptr<log_writer_interface>> writers_snapshot;
-        {
-            std::lock_guard<std::mutex> lock(state_->writers_mutex);
-            writers_snapshot.reserve(state_->writers.size());
-            for (auto& weak_writer : state_->writers) {
-                if (auto writer = weak_writer.lock()) {
-                    writers_snapshot.push_back(writer);
+        if (!remaining.empty()) {
+            std::vector<std::shared_ptr<log_writer_interface>> resolved_writers;
+            log_collector_jthread_worker::resolve_writers(state_, resolved_writers);
+            for (const auto& entry : remaining) {
+                for (const auto& writer : resolved_writers) {
+                    try {
+                        writer->write(entry);
+                    } catch (...) {
+                        // Swallow exceptions to prevent issues
+                    }
                 }
             }
         }
 
-        for (auto& writer : writers_snapshot) {
+        bool should_notify = false;
+        {
+            std::lock_guard<std::mutex> lock(state_->queue_mutex);
+            state_->processing_batch = false;
+            should_notify = (state_->flush_waiters > 0);
+        }
+        if (should_notify) {
+            state_->drained_cv.notify_all();
+        }
+    }
+
+    void flush_writers() {
+        std::vector<std::shared_ptr<log_writer_interface>> resolved_writers;
+        log_collector_jthread_worker::resolve_writers(state_, resolved_writers);
+
+        for (auto& writer : resolved_writers) {
             try {
                 writer->flush();
             } catch (...) {
                 // Swallow exceptions during flush
-            }
-        }
-    }
-
-    void write_to_all(const log_entry& entry) {
-        // Snapshot writers under lock
-        std::vector<std::shared_ptr<log_writer_interface>> writers_snapshot;
-        {
-            std::lock_guard<std::mutex> lock(state_->writers_mutex);
-            writers_snapshot.reserve(state_->writers.size());
-            for (auto& weak_writer : state_->writers) {
-                if (auto writer = weak_writer.lock()) {
-                    writers_snapshot.push_back(writer);
-                }
-            }
-        }
-
-        // Write to all writers without holding mutex
-        for (auto& writer : writers_snapshot) {
-            try {
-                writer->write(entry);
-            } catch (...) {
-                // Swallow exceptions to prevent issues
             }
         }
     }
@@ -446,6 +481,10 @@ bool log_collector::enqueue(log_level level,
                            const std::string& function,
                            const std::chrono::system_clock::time_point& timestamp) {
     return pimpl_->enqueue(level, message, file, line, function, timestamp);
+}
+
+bool log_collector::enqueue(log_entry&& entry) {
+    return pimpl_->enqueue(std::move(entry));
 }
 
 void log_collector::add_writer(std::shared_ptr<log_writer_interface> writer) {

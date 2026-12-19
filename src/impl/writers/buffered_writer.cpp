@@ -10,6 +10,7 @@
  */
 
 #include <kcenon/logger/writers/buffered_writer.h>
+#include <kcenon/logger/writers/queued_writer_base.h>
 
 #include <stdexcept>
 
@@ -43,15 +44,12 @@ common::VoidResult buffered_writer::write(const log_entry& entry) {
     buffer_.push_back(copy_entry(entry));
     stats_.total_entries_written.fetch_add(1, std::memory_order_relaxed);
 
-    // Check if we need to flush
+    // Check if we need to flush (short-circuit time check when buffer is full)
     bool flush_needed = false;
-    bool flush_by_size = buffer_.size() >= max_entries_;
-    bool flush_by_time = should_flush_by_time();
-
-    if (flush_by_size) {
+    if (buffer_.size() >= max_entries_) {
         stats_.flush_on_full.fetch_add(1, std::memory_order_relaxed);
         flush_needed = true;
-    } else if (flush_by_time) {
+    } else if (should_flush_by_time()) {
         stats_.flush_on_interval.fetch_add(1, std::memory_order_relaxed);
         flush_needed = true;
     }
@@ -74,21 +72,27 @@ common::VoidResult buffered_writer::flush() {
 }
 
 common::VoidResult buffered_writer::flush_buffer_unsafe() {
+    const bool had_entries = !buffer_.empty();
+
     // Write all buffered entries to wrapped writer
     for (const auto& entry : buffer_) {
         auto result = wrapped().write(entry);
         if (result.is_err()) {
             // Clear buffer even on error to avoid infinite retry
             buffer_.clear();
-            last_flush_time_ = std::chrono::steady_clock::now();
+            if (flush_interval_.count() > 0) {
+                last_flush_time_ = std::chrono::steady_clock::now();
+            }
             return result;
         }
     }
 
     buffer_.clear();
-    last_flush_time_ = std::chrono::steady_clock::now();
+    if (flush_interval_.count() > 0) {
+        last_flush_time_ = std::chrono::steady_clock::now();
+    }
 
-    if (!buffer_.empty() || stats_.total_flushes > 0) {
+    if (had_entries) {
         stats_.total_flushes.fetch_add(1, std::memory_order_relaxed);
     }
 
@@ -107,15 +111,7 @@ bool buffered_writer::should_flush_by_time() const {
 }
 
 log_entry buffered_writer::copy_entry(const log_entry& entry) {
-    if (entry.location) {
-        return log_entry(entry.level,
-                         entry.message.to_string(),
-                         entry.location->file.to_string(),
-                         entry.location->line,
-                         entry.location->function.to_string(),
-                         entry.timestamp);
-    }
-    return log_entry(entry.level, entry.message.to_string(), entry.timestamp);
+    return copy_log_entry(entry);
 }
 
 size_t buffered_writer::get_buffer_count() const {

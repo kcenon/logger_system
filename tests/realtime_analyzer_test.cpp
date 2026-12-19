@@ -520,6 +520,34 @@ TEST_F(RealtimeAnalyzerTest, AnomalyEventFields) {
     EXPECT_FALSE(captured_event.related_entries.empty());
 }
 
+// Regression #698: realtime_log_analyzer must still observe log(level, const std::string&)
+// entries when async mode is enabled.
+TEST(RealtimeAnalyzerIntegrationTest, AsyncLoggerPreservesRealtimeAnalyzer) {
+    auto analyzer = std::make_unique<realtime_log_analyzer>();
+    std::atomic<int> pattern_hits{0};
+    analyzer->add_pattern_alert("DiskFull", kcenon::logger::analysis::log_level::error);
+    analyzer->set_anomaly_callback([&](const anomaly_event& event) {
+        if (event.anomaly_type == anomaly_event::type::pattern_match) {
+            pattern_hits.fetch_add(1, std::memory_order_relaxed);
+        }
+    });
+
+    auto result = logger_builder()
+        .with_async(true)
+        .with_realtime_analyzer(std::move(analyzer))
+        .build();
+
+    ASSERT_TRUE(result.has_value());
+    auto& test_logger = result.value();
+
+    const std::string err_msg = "DiskFull on /var/log";
+    test_logger->log(kcenon::common::interfaces::log_level::error, err_msg);
+    test_logger->flush();
+    test_logger->stop();
+
+    EXPECT_EQ(pattern_hits.load(std::memory_order_relaxed), 1);
+}
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

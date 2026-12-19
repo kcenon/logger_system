@@ -13,10 +13,12 @@
  */
 
 #include "queued_writer_base.h"
+#include <condition_variable>
+#include <cstddef>
+#include <iostream>
 #include <queue>
 #include <thread>
-#include <condition_variable>
-#include <iostream>
+#include <vector>
 
 namespace kcenon::logger {
 
@@ -100,11 +102,12 @@ public:
             }
         }
 
-        // Signal the worker thread to stop
+        // Signal the worker thread to stop; acquire mutex briefly to synchronize
+        // with wait predicate before notifying outside the lock.
         {
             std::lock_guard<std::mutex> lock(queue_mutex_);
-            queue_cv_.notify_all();
         }
+        queue_cv_.notify_all();
 
         // Wait for the worker thread to finish (infinite wait - shutdown prioritizes safety)
         if (worker_thread_.joinable()) {
@@ -148,20 +151,25 @@ public:
             return wrapped().flush();
         }
 
-        // Wait for the queue to be empty with a timeout to prevent indefinite blocking
+        // Wait for the queue and any in-flight batch to drain with a timeout
         std::unique_lock<std::mutex> lock(queue_mutex_);
-        bool flushed = flush_cv_.wait_for(lock, flush_timeout_, [this]() {
-            return queue_.empty();
-        });
+        if (!queue_.empty() || processing_batch_) {
+            ++flush_waiters_;
+            bool flushed = flush_cv_.wait_for(lock, flush_timeout_, [this]() {
+                return queue_.empty() && !processing_batch_;
+            });
+            --flush_waiters_;
 
-        if (!flushed) {
-            // Timeout occurred - worker thread may have exited or is blocked
-            return make_logger_void_result(logger_error_code::flush_timeout,
-                                           "Flush operation timed out after " +
-                                           std::to_string(flush_timeout_.count()) + " seconds");
+            if (!flushed) {
+                // Timeout occurred - worker thread may have exited or is blocked
+                return make_logger_void_result(logger_error_code::flush_timeout,
+                                               "Flush operation timed out after " +
+                                               std::to_string(flush_timeout_.count()) + " seconds");
+            }
         }
+        lock.unlock();
 
-        // Flush the wrapped writer
+        // Flush the wrapped writer outside queue_mutex_
         return wrapped().flush();
     }
 
@@ -198,32 +206,63 @@ protected:
         queue_cv_.notify_one();
     }
 
+    /**
+     * @brief Called outside queue_mutex_ - notifies worker only on empty->non-empty
+     */
+    void on_entry_enqueued_outside_lock(bool was_empty) override {
+        if (was_empty) {
+            queue_cv_.notify_one();
+        }
+    }
+
 private:
     /**
-     * @brief Process messages from the queue
+     * @brief Process messages from the queue in batches
      */
     void process_messages() {
+        static constexpr std::size_t kMaxBatchSize = 256;
+        std::vector<log_entry> batch;
+        batch.reserve(64);
+
         while (running_) {
-            std::unique_lock<std::mutex> lock(queue_mutex_);
+            batch.clear();
 
-            // Wait for messages or stop signal
-            queue_cv_.wait(lock, [this]() {
-                return !queue_.empty() || !running_;
-            });
+            {
+                std::unique_lock<std::mutex> lock(queue_mutex_);
 
-            // Process all available messages
-            while (!queue_.empty()) {
-                auto entry = std::move(queue_.front());
-                queue_.pop();
+                // Wait for messages or stop signal
+                queue_cv_.wait(lock, [this]() {
+                    return !queue_.empty() || !running_;
+                });
 
-                // Unlock while writing
-                lock.unlock();
-                wrapped().write(entry);
-                lock.lock();
+                if (!running_) {
+                    break;
+                }
+
+                // Batch-drain under a single lock acquisition
+                while (!queue_.empty() && batch.size() < kMaxBatchSize) {
+                    batch.push_back(std::move(queue_.front()));
+                    queue_.pop();
+                }
+                processing_batch_ = !batch.empty();
             }
 
-            // Notify flush waiters
-            flush_cv_.notify_all();
+            // Write the drained batch without holding queue_mutex_
+            for (const auto& entry : batch) {
+                wrapped().write(entry);
+            }
+
+            if (!batch.empty()) {
+                bool notify_flush = false;
+                {
+                    std::lock_guard<std::mutex> lock(queue_mutex_);
+                    processing_batch_ = false;
+                    notify_flush = (flush_waiters_ > 0 && queue_.empty());
+                }
+                if (notify_flush) {
+                    flush_cv_.notify_all();
+                }
+            }
         }
     }
 
@@ -231,19 +270,37 @@ private:
      * @brief Flush any remaining messages after stopping
      */
     void flush_remaining() {
-        std::lock_guard<std::mutex> lock(queue_mutex_);
-        while (!queue_.empty()) {
-            auto entry = std::move(queue_.front());
-            queue_.pop();
+        std::vector<log_entry> remaining;
+        {
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            remaining.reserve(queue_.size());
+            while (!queue_.empty()) {
+                remaining.push_back(std::move(queue_.front()));
+                queue_.pop();
+            }
+        }
+        for (const auto& entry : remaining) {
             wrapped().write(entry);
         }
         wrapped().flush();
+
+        bool notify_flush = false;
+        {
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            notify_flush = (flush_waiters_ > 0);
+        }
+        if (notify_flush) {
+            flush_cv_.notify_all();
+        }
     }
 
     std::chrono::seconds flush_timeout_;  // Configurable flush timeout
 
     std::condition_variable queue_cv_;
     std::condition_variable flush_cv_;
+
+    bool processing_batch_ = false;
+    std::size_t flush_waiters_ = 0;
 
     std::atomic<bool> running_;
     std::thread worker_thread_;

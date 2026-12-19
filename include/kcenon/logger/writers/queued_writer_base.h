@@ -15,10 +15,12 @@
 #include "decorator_writer_base.h"
 #include "../interfaces/log_entry.h"
 #include "../interfaces/writer_category.h"
-#include <mutex>
-#include <memory>
 #include <atomic>
+#include <memory>
+#include <mutex>
 #include <queue>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace kcenon::logger {
@@ -26,22 +28,36 @@ namespace kcenon::logger {
 /**
  * @brief Creates a copy of a log_entry for queue storage
  * @details Since log_entry is move-only, this helper function creates
- * a new log_entry by copying the essential fields from the source.
+ * a new log_entry by copying the essential and optional fields from the source
+ * without intermediate std::string heap allocations.
  * @param entry The source log entry to copy from
  * @return A new log_entry with copied data
  */
 inline log_entry copy_log_entry(const log_entry& entry) {
-    if (entry.location) {
-        return log_entry(entry.level,
-                        entry.message.to_string(),
-                        entry.location->file.to_string(),
-                        entry.location->line,
-                        entry.location->function.to_string(),
-                        entry.timestamp);
-    }
-    return log_entry(entry.level,
-                    entry.message.to_string(),
+    log_entry copied = entry.location
+        ? log_entry(entry.level,
+                    std::string_view(entry.message),
+                    std::string_view(entry.location->file),
+                    entry.location->line,
+                    std::string_view(entry.location->function),
+                    entry.timestamp)
+        : log_entry(entry.level,
+                    std::string_view(entry.message),
                     entry.timestamp);
+
+    if (entry.thread_id) {
+        copied.thread_id = *entry.thread_id;
+    }
+    if (entry.category) {
+        copied.category = *entry.category;
+    }
+    if (entry.otel_ctx) {
+        copied.otel_ctx = *entry.otel_ctx;
+    }
+    if (entry.fields) {
+        copied.fields = *entry.fields;
+    }
+    return copied;
 }
 
 /**
@@ -112,14 +128,27 @@ protected:
      * @return common::VoidResult indicating success or queue_full error
      */
     common::VoidResult try_enqueue(const log_entry& entry) {
-        std::lock_guard<std::mutex> lock(queue_mutex_);
-
-        if (get_container_size(queue_) >= max_queue_size_) {
+        if (max_queue_size_ == 0) {
+            std::lock_guard<std::mutex> lock(queue_mutex_);
             return handle_overflow(entry);
         }
 
-        enqueue_entry(queue_, entry);
-        on_entry_enqueued();
+        // Copy entry outside queue_mutex_ to minimize lock hold time.
+        log_entry copied = copy_log_entry(entry);
+
+        bool was_empty = false;
+        {
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+
+            if (get_container_size(queue_) >= max_queue_size_) {
+                return handle_overflow(entry);
+            }
+
+            was_empty = (get_container_size(queue_) == 0);
+            enqueue_moved_entry(queue_, std::move(copied));
+        }
+
+        on_entry_enqueued_outside_lock(was_empty);
         return common::ok();
     }
 
@@ -129,7 +158,8 @@ protected:
      * @return Error result indicating queue full
      * @note Derived classes can override to implement custom overflow policies
      */
-    virtual common::VoidResult handle_overflow(const log_entry& /*entry*/) {
+    virtual common::VoidResult handle_overflow(const log_entry& entry) {
+        (void)entry;
         return make_logger_void_result(logger_error_code::queue_full, "Queue is full");
     }
 
@@ -138,6 +168,15 @@ protected:
      * @note Derived classes can override to implement notifications (e.g., condition variable)
      */
     virtual void on_entry_enqueued() {}
+
+    /**
+     * @brief Called outside queue_mutex_ after an entry is enqueued
+     * @param was_empty True if the queue transitioned from empty to non-empty
+     */
+    virtual void on_entry_enqueued_outside_lock(bool was_empty) {
+        (void)was_empty;
+        on_entry_enqueued();
+    }
 
     /**
      * @brief Get container size (specialization for std::queue)
@@ -153,6 +192,22 @@ protected:
     template <typename T>
     static std::size_t get_container_size(const std::vector<T>& container) {
         return container.size();
+    }
+
+    /**
+     * @brief Enqueue moved entry (specialization for std::queue)
+     */
+    template <typename T>
+    static void enqueue_moved_entry(std::queue<T>& container, T&& entry) {
+        container.push(std::move(entry));
+    }
+
+    /**
+     * @brief Enqueue moved entry (specialization for std::vector)
+     */
+    template <typename T>
+    static void enqueue_moved_entry(std::vector<T>& container, T&& entry) {
+        container.push_back(std::move(entry));
     }
 
     /**
