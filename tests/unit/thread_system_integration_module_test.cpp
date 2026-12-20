@@ -32,6 +32,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -319,6 +321,71 @@ TEST_F(ThreadSystemIntegrationModuleTest, BackendSwitchingDoesNotLoseTasks) {
     // This is expected behavior - we verify at least the post-switch tasks complete
     EXPECT_GE(executed_count.load(), tasks_after)
         << "At least post-switch tasks should be executed";
+}
+
+/**
+ * @brief Test empty task submission is rejected cleanly
+ */
+TEST_F(ThreadSystemIntegrationModuleTest, SubmitEmptyTaskReturnsFalse) {
+    thread_system_integration::enable();
+    ASSERT_TRUE(thread_system_integration::is_enabled());
+
+    std::function<void()> empty_task;
+    EXPECT_FALSE(thread_system_integration::submit_task(std::move(empty_task)));
+
+    thread_system_integration::get_thread_pool()->stop();
+}
+
+/**
+ * @brief Test concurrent task batch dispatch via inline callable jobs
+ */
+TEST_F(ThreadSystemIntegrationModuleTest, SubmitMultiWorkerBatchWithInlineCallableJob) {
+    auto pool = std::make_shared<kcenon::thread::thread_pool>("multi_worker_logger_pool");
+    for (int w = 0; w < 4; ++w) {
+        ASSERT_TRUE(pool->enqueue(std::make_unique<kcenon::thread::thread_worker>()).is_ok());
+    }
+    ASSERT_TRUE(pool->start().is_ok());
+
+    thread_system_integration::enable(pool);
+    ASSERT_TRUE(thread_system_integration::is_enabled());
+
+    constexpr int total_tasks = 1000;
+    std::atomic<int> remaining{total_tasks};
+    std::atomic<int> completed{0};
+    std::mutex done_mutex;
+    std::condition_variable done_cv;
+    bool done = false;
+
+    bool all_submitted = true;
+    for (int i = 0; i < total_tasks; ++i) {
+        const bool submitted = thread_system_integration::submit_task(
+            [&remaining, &completed, &done_mutex, &done_cv, &done]() {
+                completed.fetch_add(1, std::memory_order_relaxed);
+                if (remaining.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+                    std::lock_guard<std::mutex> lock(done_mutex);
+                    done = true;
+                    done_cv.notify_one();
+                }
+            });
+        if (!submitted) {
+            all_submitted = false;
+            break;
+        }
+    }
+
+    bool finished = false;
+    if (all_submitted) {
+        std::unique_lock<std::mutex> lock(done_mutex);
+        finished = done_cv.wait_for(
+            lock, std::chrono::seconds(10), [&done]() { return done; });
+    }
+
+    // Stop workers before stack locals (condition_variable/mutex/atomics) leave scope.
+    thread_system_integration::disable();
+    pool->stop();
+    EXPECT_TRUE(all_submitted);
+    EXPECT_TRUE(finished);
+    EXPECT_EQ(completed.load(std::memory_order_acquire), total_tasks);
 }
 
 #endif  // LOGGER_HAS_THREAD_SYSTEM

@@ -111,14 +111,20 @@ TEST_F(LoggerPerformanceTest, LatencyMeasurements) {
 }
 
 TEST_F(LoggerPerformanceTest, AsyncVsSyncComparison) {
-    const size_t message_count = 2'000;
+    const size_t warmup_count = 1'000;
+    const size_t message_count = 20'000;
 
-    // Test async mode
+    // Test async mode (size buffer above message_count to prevent queue drops)
     auto async_file = GetTempFilePath("async_compare.log");
-    CreateLogger(true);
+    CreateLogger(true, 65536);
     auto async_writer = std::make_unique<kcenon::logger::file_writer>(async_file);
     logger_->add_writer(std::move(async_writer));
     logger_->start();
+
+    for (size_t i = 0; i < warmup_count; ++i) {
+        logger_->log(log_level::info, "Warmup " + std::to_string(i));
+    }
+    logger_->flush();
 
     auto async_start = std::chrono::high_resolution_clock::now();
     for (size_t i = 0; i < message_count; ++i) {
@@ -136,6 +142,11 @@ TEST_F(LoggerPerformanceTest, AsyncVsSyncComparison) {
     auto sync_writer = std::make_unique<kcenon::logger::file_writer>(sync_file);
     logger_->add_writer(std::move(sync_writer));
     logger_->start();
+
+    for (size_t i = 0; i < warmup_count; ++i) {
+        logger_->log(log_level::info, "Warmup " + std::to_string(i));
+    }
+    logger_->flush();
 
     auto sync_start = std::chrono::high_resolution_clock::now();
     for (size_t i = 0; i < message_count; ++i) {
@@ -156,8 +167,8 @@ TEST_F(LoggerPerformanceTest, AsyncVsSyncComparison) {
     // (macOS CI runners show high variance in async performance)
     EXPECT_GT(async_throughput, 0.0);
     EXPECT_GT(sync_throughput, 0.0);
-    EXPECT_TRUE(WaitForLogLines(async_file, message_count));
-    EXPECT_TRUE(WaitForLogLines(sync_file, message_count));
+    EXPECT_TRUE(WaitForLogLines(async_file, warmup_count + message_count));
+    EXPECT_TRUE(WaitForLogLines(sync_file, warmup_count + message_count));
     EXPECT_GE(async_throughput, sync_throughput * 0.2);
 }
 
