@@ -15,7 +15,7 @@
 
 `logger_system` is a C++20 asynchronous logging framework in the [kcenon](https://github.com/kcenon) ecosystem. It provides an interface-driven Decorator architecture (`decorator_writer_base`, `writer_builder`), fluent logger construction (`logger_builder`), structured logging (JSON and logfmt), AES-256-GCM encrypted writers, OpenTelemetry (OTLP) export, crash-safe flushing, and `common_system` `ILogger` / `Result<T>` integration.
 
-Benchmark suites, methodology, and measured throughput/latency figures are maintained separately in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+Benchmark suites, methodology, and measured throughput/latency figures are maintained separately in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [docs/performance/BASELINE.md](docs/performance/BASELINE.md).
 
 ## Key Features
 
@@ -154,13 +154,11 @@ ctest --test-dir build --output-on-failure
 
 `logger_system` sits at **Tier 2** of the 14-repository kcenon C++20 ecosystem. It requires `common_system` (Tier 0) and optionally integrates with `thread_system` (Tier 1). Downstream consumers include `network_system`, `monitoring_system`, `database_system`, `messaging_system`, `file_trans_system`, `pacs_system`, `pacs_bridge`, and `dicom_viewer`.
 
-```mermaid
-graph TD
-    A[common_system - Tier 0] --> C[logger_system - Tier 2]
-    B[thread_system - Tier 1] -. optional .-> C
-    C --> D[network_system / pacs_system / file_trans_system]
-    C -. optional .-> E[monitoring_system / database_system / messaging_system]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/ecosystem-self-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/diagrams/ecosystem-self.svg">
+  <img src="docs/assets/diagrams/ecosystem-self.svg" alt="kcenon 14-repository ecosystem topology highlighting logger_system">
+</picture>
 
 See [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) for the dependency matrix and [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md) for the full 14-repository catalog.
 
@@ -180,6 +178,7 @@ Follows the kcenon ecosystem repository layout standard (`include/kcenon/logger/
 | [Security Guide](docs/SECURITY_GUIDE.md) | AES-256-GCM encryption, key storage, and audit logging |
 | [Crash Safety Guide](docs/CRASH_SAFETY_GUIDE.md) | Signal-safe flushing and crash recovery |
 | [Benchmarks](docs/BENCHMARKS.md) | Reproducible benchmark suites and measurement methodology |
+| [Performance Baseline](docs/performance/BASELINE.md) | Tier 2 baseline metrics and thread_system P0-P3 comparisons |
 | [SOUP Compliance](docs/SOUP.md) | IEC 62304 third-party software provenance |
 | [Changelog](CHANGELOG.md) | Release history and breaking changes |
 | [Documentation Index](docs/README.md) | Full documentation registry |

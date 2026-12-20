@@ -1,3 +1,13 @@
+---
+doc_id: "LOG-QUAL-005"
+doc_title: "Test & CI Inventory"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "logger_system"
+category: "QUAL"
+---
+
 # Test & CI Inventory
 
 Factual re-verification of the test and CI surface of `logger_system`,

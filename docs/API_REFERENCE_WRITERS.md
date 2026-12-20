@@ -1,8 +1,8 @@
 ---
-doc_id: "LOG-API-002b"
+doc_id: "LOG-API-005"
 doc_title: "API Reference - Writers"
 doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "logger_system"
 category: "API"
@@ -14,8 +14,8 @@ category: "API"
 
 > **Split from**: [API_REFERENCE.md](API_REFERENCE.md)
 
-**Version**: 0.5.0.0
-**Last Updated**: 2026-02-08
+**Version**: 1.0.0
+**Last Updated**: 2026-12-21
 
 ## Table of Contents
 - [Writers](#writers)

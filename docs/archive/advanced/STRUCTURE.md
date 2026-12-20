@@ -3,10 +3,12 @@ doc_id: "LOG-ARCH-009"
 doc_title: "Logger System - Project Structure"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "logger_system"
 category: "ARCH"
 ---
+
+> **Deprecated / Archived**: Superseded by [docs/PROJECT_STRUCTURE.md](../../PROJECT_STRUCTURE.md).
 
 # Logger System - Project Structure
 
