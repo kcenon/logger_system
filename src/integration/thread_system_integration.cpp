@@ -77,7 +77,7 @@ std::shared_ptr<kcenon::thread::thread_pool> thread_system_integration::get_thre
 }
 
 bool thread_system_integration::submit_task(std::function<void()> task) {
-    if (!is_enabled()) {
+    if (!is_enabled() || !task) {
         return false;
     }
 
@@ -91,8 +91,8 @@ bool thread_system_integration::submit_task(std::function<void()> task) {
         return false;
     }
 
-    // Create a callback_job that wraps the task
-    auto job = std::make_unique<kcenon::thread::callback_job>(
+    // Wrap the task in an inline callable job to avoid secondary std::function allocation.
+    auto job = kcenon::thread::make_callable_job(
         [task = std::move(task)]() -> kcenon::common::VoidResult {
             task();
             return kcenon::common::ok();
