@@ -22,8 +22,8 @@ This document details the quality assurance processes and operational characteri
 ## Table of Contents
 
 - [Executive Summary](#executive-summary)
-- [Build & Testing Infrastructure](#build--testing-infrastructure)
-- [Thread Safety & Concurrency](#thread-safety--concurrency)
+- [Build and Testing Infrastructure](#build-and-testing-infrastructure)
+- [Thread Safety and Concurrency](#thread-safety-and-concurrency)
 - [Resource Management (RAII)](#resource-management-raii)
 - [Error Handling Strategy](#error-handling-strategy)
 - [Performance Characteristics](#performance-characteristics)
@@ -56,7 +56,7 @@ The logger system includes comprehensive quality assurance:
 
 ---
 
-## Build & Testing Infrastructure
+## Build and Testing Infrastructure
 
 ### Continuous Integration Pipelines
 
@@ -318,7 +318,7 @@ IWYU: 3 suggestions (advisory)
 
 ---
 
-## Thread Safety & Concurrency
+## Thread Safety and Concurrency
 
 ### Thread Safety Grade: **A+**
 

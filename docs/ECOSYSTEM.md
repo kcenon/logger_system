@@ -1,3 +1,13 @@
+---
+doc_id: "LOG-INTR-003"
+doc_title: "Ecosystem Integration"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "logger_system"
+category: "INTR"
+---
+
 # Ecosystem Integration
 
 ## Position in kcenon Ecosystem
@@ -5,6 +15,12 @@
 - **Tier:** 2 (Logging)
 - **Lifecycle Status:** `active`
 - **Role:** High-performance C++20 asynchronous logging framework with pluggable writers, filters, formatters, and encrypted/audit storage.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/ecosystem-self-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/diagrams/ecosystem-self.svg">
+  <img src="assets/diagrams/ecosystem-self.svg" alt="kcenon 14-repository ecosystem topology highlighting logger_system">
+</picture>
 
 ## Dependencies
 

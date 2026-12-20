@@ -15,7 +15,7 @@
 
 `logger_system`은 [kcenon](https://github.com/kcenon) 에코시스템의 C++20 비동기 로깅 프레임워크입니다. 인터페이스 기반 데코레이터 아키텍처(`decorator_writer_base`, `writer_builder`), 빌더 패턴 구성(`logger_builder`), 구조화 로깅(JSON 및 logfmt), AES-256-GCM 암호화 라이터, OpenTelemetry(OTLP) 내보내기, 크래시 안전 플러시 및 `common_system`의 `ILogger`/`Result<T>` 통합을 제공합니다.
 
-벤치마크 스위트, 측정 방법론 및 처리량/지연 시간 수치는 [docs/BENCHMARKS.kr.md](docs/BENCHMARKS.kr.md)에서 별도로 관리합니다.
+벤치마크 스위트, 측정 방법론 및 처리량/지연 시간 수치는 [docs/BENCHMARKS.kr.md](docs/BENCHMARKS.kr.md)와 [docs/performance/BASELINE.kr.md](docs/performance/BASELINE.kr.md)에서 별도로 관리합니다.
 
 ## 주요 기능
 
@@ -154,13 +154,11 @@ ctest --test-dir build --output-on-failure
 
 `logger_system`은 14개 저장소 kcenon C++20 에코시스템의 **Tier 2**에 위치합니다. `common_system`(Tier 0)을 필수로 의존하며 `thread_system`(Tier 1)과 선택적으로 연동합니다. 하위 소비자로 `network_system`, `monitoring_system`, `database_system`, `messaging_system`, `file_trans_system`, `pacs_system`, `pacs_bridge`, `dicom_viewer`가 있습니다.
 
-```mermaid
-graph TD
-    A[common_system - Tier 0] --> C[logger_system - Tier 2]
-    B[thread_system - Tier 1] -. optional .-> C
-    C --> D[network_system / pacs_system / file_trans_system]
-    C -. optional .-> E[monitoring_system / database_system / messaging_system]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/ecosystem-self-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/diagrams/ecosystem-self.svg">
+  <img src="docs/assets/diagrams/ecosystem-self.svg" alt="logger_system이 강조된 kcenon 14개 저장소 에코시스템 토폴로지">
+</picture>
 
 자세한 의존성 매트릭스는 [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md), 전체 14개 저장소 카탈로그는 [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md)를 참조하세요.
 
@@ -180,6 +178,7 @@ kcenon 에코시스템 저장소 레이아웃 표준(`include/kcenon/logger/`, `
 | [보안 가이드](docs/SECURITY_GUIDE.md) | AES-256-GCM 암호화, 키 저장소 및 감사 로깅 |
 | [크래시 안전 가이드](docs/CRASH_SAFETY_GUIDE.md) | 시그널 안전 플러시 및 크래시 복구 |
 | [벤치마크](docs/BENCHMARKS.kr.md) | 재현 가능한 벤치마크 스위트 및 측정 방법론 |
+| [성능 기준선](docs/performance/BASELINE.kr.md) | Tier 2 기준 메트릭 및 thread_system P0-P3 비교 결과 |
 | [SOUP 준수](docs/SOUP.md) | IEC 62304 서드파티 소프트웨어 출처 |
 | [변경 이력](CHANGELOG.md) | 릴리스 이력 및 호환성 변경 안내 |
 | [문서 색인](docs/README.kr.md) | 전체 문서 레지스트리 |

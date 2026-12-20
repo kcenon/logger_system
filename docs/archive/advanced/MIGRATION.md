@@ -3,10 +3,12 @@ doc_id: "LOG-MIGR-001"
 doc_title: "Migration Guide - Logger System"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "logger_system"
 category: "MIGR"
 ---
+
+> **Deprecated / Archived**: Superseded by [docs/guides/MIGRATION_GUIDE.md](../../guides/MIGRATION_GUIDE.md).
 
 # Migration Guide - Logger System
 

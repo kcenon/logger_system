@@ -3,10 +3,12 @@ doc_id: "LOG-ARCH-006"
 doc_title: "로거 시스템 아키텍처"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "logger_system"
 category: "ARCH"
 ---
+
+> **Deprecated / Archived**: Superseded by [docs/ARCHITECTURE.kr.md](../../ARCHITECTURE.kr.md).
 
 > **Language:** [English](LOGGER_SYSTEM_ARCHITECTURE.md) | **한국어**
 

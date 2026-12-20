@@ -19,72 +19,11 @@ This guide helps you choose the right writer for your logging needs.
 
 ## Quick Selection Flowchart
 
-```
-                    ┌─────────────────────────────┐
-                    │  What is your output        │
-                    │  destination?               │
-                    └──────────────┬──────────────┘
-                                   │
-         ┌─────────────────────────┼─────────────────────────┐
-         ▼                         ▼                         ▼
-    ┌─────────┐              ┌─────────┐              ┌───────────┐
-    │ Console │              │  File   │              │ Network   │
-    └────┬────┘              └────┬────┘              └─────┬─────┘
-         │                        │                         │
-         ▼                        ▼                         ▼
-  ┌──────────────┐    ┌─────────────────────┐    ┌──────────────────┐
-  │console_writer│    │ Need rotation?      │    │ OpenTelemetry?   │
-  └──────────────┘    └──────────┬──────────┘    └────────┬─────────┘
-                           Y/    │    \N                   │
-                          /      │     \           ┌───────┴───────┐
-                         ▼       │      ▼          ▼               ▼
-          ┌───────────────────┐  │  ┌───────────┐  │    ┌──────────────┐
-          │rotating_file_writer│ │  │file_writer│  │    │ network_writer│
-          └───────────────────┘  │  └───────────┘  │    └──────────────┘
-                                 │                 ▼
-                                 │         ┌──────────┐
-                                 │         │otlp_writer│
-                                 │         └──────────┘
-                                 ▼
-                    ┌─────────────────────────┐
-                    │ Need high throughput?   │
-                    │ (>10K msg/sec)          │
-                    └───────────┬─────────────┘
-                           Y/   │   \N
-                          /     │    \
-                         ▼      │     ▼
-              ┌─────────────┐   │   (Use writer directly)
-              │ Wrap with   │   │
-              │ async_writer│   │
-              │ or          │   │
-              │ batch_writer│   │
-              └─────────────┘   │
-                                ▼
-                    ┌─────────────────────────┐
-                    │ Need encryption?        │
-                    └───────────┬─────────────┘
-                           Y/   │   \N
-                          /     │    \
-                         ▼      │     ▼
-              ┌────────────────┐│   (Done!)
-              │encrypted_writer││
-              └────────────────┘│
-                                ▼
-                    ┌─────────────────────────┐
-                    │ Need critical message   │
-                    │ guaranteed delivery?    │
-                    └───────────┬─────────────┘
-                           Y/   │   \N
-                          /     │    \
-                         ▼      │     ▼
-              ┌────────────────┐│   (Done!)
-              │critical_writer ││
-              │  or            ││
-              │hybrid_writer   ││
-              └────────────────┘│
-                                ▼
-                            (Done!)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/writer-selection-flowchart-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/diagrams/writer-selection-flowchart.svg">
+  <img src="../assets/diagrams/writer-selection-flowchart.svg" alt="Writer selection decision flowchart covering console, file, rotating, network, OTLP, and decorator composition">
+</picture>
 
 ## Writer Selection by Use Case
 

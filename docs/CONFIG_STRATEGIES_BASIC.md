@@ -1,5 +1,5 @@
 ---
-doc_id: "LOG-GUID-001a"
+doc_id: "LOG-GUID-030"
 doc_title: "Configuration Strategies - Basic"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"

@@ -1220,7 +1220,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 - [Quick Start Guide](QUICK_START.md)
 - [API Reference](../API_REFERENCE.md)
-- [Architecture Documentation](../advanced/LOGGER_SYSTEM_ARCHITECTURE.md)
+- [Architecture Documentation](../ARCHITECTURE.md)
 - [Best Practices Guide](BEST_PRACTICES.md)
 - [thread_system Integration](../integration/THREAD_SYSTEM.md)
 - [Example Code](../../examples/)
