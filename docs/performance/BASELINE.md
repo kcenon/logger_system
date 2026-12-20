@@ -1,7 +1,7 @@
 ---
 doc_id: "LOG-PERF-006"
 doc_title: "Logger System - Performance Baseline Metrics"
-doc_version: "1.1.0"
+doc_version: "1.2.0"
 doc_date: "2026-12-20"
 doc_status: "Released"
 project: "logger_system"
@@ -151,3 +151,71 @@ Out-of-tree microbenchmarks compiled against base (`f9b8d4bc`) and improved head
 - **#698 (Logger Hot Path)**: Routed `logger::log(log_level, const std::string&)` through async collection when `async_mode_` is enabled (while preserving `realtime_analyzer_` and `log_router`), deduplicated collector writer registration and cleared collector writers on `logger::stop()`, preserved full `log_entry` metadata in `dispatch_to_writers()`, gated filter/sampler/router/analyzer locks and metrics timing behind relaxed atomic flags, and replaced per-log writer vector copies with CoW `std::shared_ptr<const writer_snapshot>` snapshots.
 - **#699 (Queueing and Batching)**: Moved entry copies/construction outside `queue_mutex` with a relaxed `queue_full_` overflow fast path, notified worker condition variables outside lock release only on empty-to-non-empty transitions, replaced `log_collector`'s `std::queue` / `std::condition_variable_any` with a 64-entry recycled chunk FIFO and plain `std::condition_variable`, cached resolved collector writers by generation while busy, reused batch/writer vectors across worker iterations, batch-drained up to 256 entries per wake in `async_writer`, gated flush wait notifications on active flush waiters, fixed `buffered_writer` `total_flushes` accounting, and short-circuited time checks when full.
 - **#700 (Formatting, Strings, and File I/O)**: Eliminated eager 128-byte zero-initialization in `small_string` SSO construction, added per-second thread-local timestamp caching with direct digit formatting in `time_utils`, replaced `std::ostringstream` in `timestamp_formatter`, `json_formatter`, and `string_utils::escape_json` with reserved strings and `std::to_chars` (guarded for Apple libc++ floating-point `to_chars`), formatted entries outside file writer mutexes, and attached a 64 KiB stream buffer in `file_writer`.
+
+---
+
+## Tier 2 Refresh: `thread_system` P0-P3 (`9e27eb5c` -> `1e025c97`) Impact Assessment
+
+Following `thread_system` P0-P3 optimizations (`9e27eb5c` -> `1e025c97`), both the default standalone logging pipeline and the optional `thread_system_integration` dispatch pipeline were re-measured out-of-tree on Apple M1 (8 cores, ARM64, macOS 27.2.1 Build 26B131, Apple clang 21.0.0, C++20, `-O3 -DNDEBUG`, local `common_system` via `-DUNIFIED_USE_LOCAL=ON`).
+
+### Architectural Conclusion
+
+- **Default Standalone Pipeline (`LOGGER_USE_THREAD_SYSTEM=OFF`, plus `logger::log()` / `log_collector` / `async_writer`)**: **~0% change (unchanged)**. `logger::log()` routes async entries through `log_collector` (`std::jthread` + 64-entry chunked `bounded_log_ring`) and `async_writer` (`std::thread` + `queued_writer_base`), bypassing `thread_system::thread_pool` completely.
+- **Integrated Task-Dispatch Pipeline (`LOGGER_USE_THREAD_SYSTEM=ON` via `thread_system_integration::submit_task()`)**: **+16.78% (`1.168x`) at 1 worker, +108.48% (`2.085x`) at 4 workers, and +250.04% (`3.500x`) at 8 workers** for per-log task dispatch (`single_log_per_task`), and **+1.57% to +10.29%** when dispatch overhead is amortized over 16-entry batches (`batch16_logs_per_task`). Both `thread_system` P0-P3 (`9e27eb5c` -> `1e025c97`) and switching `submit_task()` in `src/integration/thread_system_integration.cpp` from `std::make_unique<callback_job>` to `kcenon::thread::make_callable_job()` contribute directly.
+
+### (A) Default Standalone Pipeline Re-measurement (`decorator_benchmark` and `logger_benchmarks`)
+
+Median across 3 repetitions (`--benchmark_repetitions=3 --benchmark_report_aggregates_only=true`), comparing `LOGGER_USE_THREAD_SYSTEM=OFF` vs `LOGGER_USE_THREAD_SYSTEM=ON` linked against `thread_system` `9e27eb5c` and `1e025c97`:
+
+| Benchmark | `OFF` CPU (ns) | `OFF` (items/s) | `9e27eb5c` CPU (ns) | `9e27eb5c` (items/s) | `1e025c97` CPU (ns) | `1e025c97` (items/s) |
+|-----------|---------------:|----------------:|--------------------:|---------------------:|--------------------:|---------------------:|
+| `BM_DirectFileWriter` | 88.25 | 11,331,994 | 90.26 | 11,078,673 | 89.20 | 11,210,357 |
+| `BM_BufferedDecorator` | 205.12 | 4,875,180 | 208.77 | 4,789,857 | 198.06 | 5,048,866 |
+| `BM_DirectConsoleWriter` | 207.12 | 4,828,117 | 209.96 | 4,762,800 | 244.07 | 4,097,163 |
+| `BM_AsyncDecorator` | 50.34 | 19,863,639 | 50.43 | 19,827,830 | 49.80 | 20,081,973 |
+| `BM_ManualNesting_Async` | 44.37 | 22,537,107 | 49.24 | 20,307,233 | 45.33 | 22,061,065 |
+| `BM_ConsoleAsyncDecorator` | 55.98 | 17,863,943 | 55.72 | 17,946,577 | 59.19 | 16,896,163 |
+| `BM_BufferedAsyncDecorator` | 56.04 | 17,844,740 | 55.26 | 18,097,314 | 55.98 | 17,864,766 |
+| `BM_ManualNesting_BufferedAsync` | 57.77 | 17,309,426 | 57.72 | 17,326,504 | 58.28 | 17,157,102 |
+| `BM_Throughput_SmallMessages` | 57.14 | 17,501,037 | 55.77 | 17,929,224 | 61.52 | 16,253,801 |
+| `BM_Throughput_LargeMessages` | 72.05 | 13,880,005 | 71.58 | 13,971,107 | 76.39 | 13,090,999 |
+| `BM_ObjectPool_SingleThread` | 18.35 | 54,485,180 | 18.44 | 54,217,517 | 18.90 | 52,915,973 |
+| `BM_ThreadLocalObjectPool_SingleThread` | 6.58 | 151,948,611 | 6.60 | 151,469,993 | 6.67 | 149,977,566 |
+| `BM_ThreadLocalObjectPool_MultiThread/threads:4` | 92.96 | 43,013,884 | 122.16 | 32,708,989 | 94.51 | 42,210,606 |
+| `BM_ThreadLocalObjectPool_CacheEfficiency/64/threads:4` | 13.14 | 304,343,975 | 16.28 | 245,152,560 | 13.92 | 278,024,376 |
+
+### (B) `LOGGER_USE_THREAD_SYSTEM=ON` (`thread_system_integration`) 3-Way A/B Re-measurement
+
+9-round interleaved A/B comparison exercising formatted log dispatch through `thread_system_integration::enable(pool)` + `thread_system_integration::submit_task(...)` into a `base_writer` subclass (`timestamp_formatter` -> atomic byte/entry sink), waiting for full batch completion on 1, 4, and 8 `thread_worker`s (`2` warmup runs + `9` measured interleaved rounds, median reported):
+
+- **Point 1 (`Base`)**: `thread_system` `9e27eb5c` + `std::make_unique<callback_job>`
+- **Point 2 (`Updated`)**: `thread_system` `1e025c97` + `std::make_unique<callback_job>`
+- **Point 3 (`Updated + Inline`)**: `thread_system` `1e025c97` + `kcenon::thread::make_callable_job()`
+
+#### Per-Log Task Dispatch (`single_log_per_task`: 50,000 tasks x 1 formatted entry/task)
+
+| Workers | `9e27eb5c + callback_job` (logs/s) | `1e025c97 + callback_job` (logs/s) | `1e025c97 + make_callable_job` (logs/s) | P2 vs P1 | P3 vs P2 | Total Speedup (P3 vs P1) |
+|--------:|-----------------------------------:|-----------------------------------:|----------------------------------------:|---------:|---------:|-------------------------:|
+| 1 | 4,317,494 (231.62 ns/log) | 4,741,527 (210.90 ns/log) | 5,042,059 (198.33 ns/log) | 1.098x | 1.063x | 1.168x (+16.78%) |
+| 4 | 2,233,555 (447.72 ns/log) | 3,992,760 (250.45 ns/log) | 4,656,505 (214.75 ns/log) | 1.788x | 1.166x | 2.085x (+108.48%) |
+| 8 | 1,118,089 (894.38 ns/log) | 3,481,248 (287.25 ns/log) | 3,913,779 (255.51 ns/log) | 3.114x | 1.124x | 3.500x (+250.04%) |
+
+#### Batched Log Dispatch (`batch16_logs_per_task`: 10,000 tasks x 16 formatted entries/task = 160,000 logs/run)
+
+| Workers | `9e27eb5c + callback_job` (logs/s) | `1e025c97 + callback_job` (logs/s) | `1e025c97 + make_callable_job` (logs/s) | P2 vs P1 | P3 vs P2 | Total Speedup (P3 vs P1) |
+|--------:|-----------------------------------:|-----------------------------------:|----------------------------------------:|---------:|---------:|-------------------------:|
+| 1 | 14,182,564 (70.51 ns/log) | 14,218,009 (70.33 ns/log) | 14,405,654 (69.42 ns/log) | 1.002x | 1.013x | 1.016x (+1.57%) |
+| 4 | 17,106,200 (58.46 ns/log) | 17,921,063 (55.80 ns/log) | 18,111,668 (55.21 ns/log) | 1.048x | 1.011x | 1.059x (+5.88%) |
+| 8 | 9,626,690 (103.88 ns/log) | 10,672,863 (93.70 ns/log) | 10,617,413 (94.18 ns/log) | 1.109x | 0.995x | 1.103x (+10.29%) |
+
+Note on `submit_task()` optimization: Replacing `std::make_unique<kcenon::thread::callback_job>(...)` with `kcenon::thread::make_callable_job(...)` eliminates the secondary `std::function<common::VoidResult()>` heap allocation inside `callback_job` when wrapping `[task = std::move(task)]`, storing the callable inline inside `inline_callable_job` in a single allocation while preserving the `bool submit_task(std::function<void()> task)` API.
+
+---
+
+## Historical Changes
+
+| Date | Version | Change | Impact | Approved By |
+|------|---------|--------|--------|-------------|
+| 2025-10-09 | 1.0.0 | Phase 0 baseline established | 4.34M msg/s async baseline | Initial setup |
+| 2026-12-20 | 1.1.0 | Tier 2 hot-path, queueing, and formatting optimizations (#698, #699, #700) | Up to 12.09x file writer, 15.01x timestamp formatter speedup | Benchmark validation |
+| 2026-12-20 | 1.2.0 | `thread_system` P0-P3 (`9e27eb5c` -> `1e025c97`) refresh, `make_callable_job()` adoption in `thread_system_integration::submit_task()`, and `AsyncVsSyncComparison` stabilization | Standalone path ~0% (bypasses `thread_system`); `thread_system_integration::submit_task()` up to 3.500x (+250.04%) at 8 workers | Interleaved 3-way A/B |
