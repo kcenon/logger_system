@@ -2,7 +2,7 @@
 doc_id: "LOG-PERF-002"
 doc_title: "Logger System Performance Benchmarks"
 doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_date: "2026-12-20"
 doc_status: "Released"
 project: "logger_system"
 category: "PERF"
@@ -12,10 +12,12 @@ category: "PERF"
 
 > **SSOT**: This document is the single source of truth for **Logger System Performance Benchmarks**.
 
-**Last Updated**: 2025-11-15
-**Version**: 0.3.0.0
+**Language:** **English** | [한국어](BENCHMARKS.kr.md)
 
-This document provides comprehensive performance benchmark results and comparisons with industry-standard logging libraries.
+**Last Updated**: 2026-12-20
+**Version**: 1.0.0 (Tier 2 Baseline `v1.2.0`)
+
+This document summarizes reproducible benchmark suites, measurement methodology, and verified Tier 2 baseline measurements for `logger_system`. Full raw comparison tables live in [docs/performance/BASELINE.md](performance/BASELINE.md).
 
 ---
 
@@ -23,451 +25,170 @@ This document provides comprehensive performance benchmark results and compariso
 
 - [Executive Summary](#executive-summary)
 - [Test Environment](#test-environment)
-- [Core Performance Metrics](#core-performance-metrics)
-- [Industry Comparisons](#industry-comparisons)
-- [Scalability Analysis](#scalability-analysis)
-- [Latency Benchmarks](#latency-benchmarks)
-- [Memory Profiling](#memory-profiling)
+- [Official Benchmark Suites](#official-benchmark-suites)
+- [Subsystem Microbenchmarks](#subsystem-microbenchmarks)
+- [Thread System Integration Benchmarks](#thread-system-integration-benchmarks)
 - [Benchmark Methodology](#benchmark-methodology)
+- [Performance Regression Baselines](#performance-regression-baselines)
+- [See Also](#see-also)
 
 ---
 
 ## Executive Summary
 
-The logger system delivers exceptional performance across all testing scenarios:
+Following Tier 2 hot-path, queueing, and formatting optimizations (`#698`, `#699`, `#700`) and the `thread_system` P0-P3 refresh (`#703`), `logger_system` achieves the following verified Apple M1 Release medians (`2026-12-20`):
 
-### Key Highlights
-
-- **Peak Throughput**: 4.34M messages/second (single thread, async mode)
-- **Multi-threaded Performance**: 1.07M msg/s (4 threads), 412K msg/s (8 threads), 390K msg/s (16 threads)
-- **Ultra-Low Latency**: 148ns average enqueue time (15.7x better than spdlog)
-- **Memory Efficiency**: <2MB baseline memory footprint
-- **Adaptive Scaling**: Intelligent batching maintains performance under high contention
-
-### Competitive Advantages
-
-1. **15.7x lower latency** than spdlog async mode
-2. **24% better multi-threaded performance** (4 threads vs standard mode)
-3. **Consistent scaling** up to 16 threads with adaptive batching
-4. **Zero-copy design** minimizes allocations and overhead
+- **Async Decorator Throughput (`BM_AsyncDecorator`)**: `49.80-51.39 ns` CPU (`19.46M-20.08M items/s`, `2.00x` speedup over pre-optimization `102.99 ns`)
+- **Small-Message Async Throughput (`BM_Throughput_SmallMessages`)**: `57.14 ns` CPU (`17.50M items/s` standalone `OFF`; up to `17.93M items/s` with `thread_system` linked)
+- **Direct File Writer (`BM_DirectFileWriter`)**: `88.25-90.02 ns` CPU (`11.11M-11.33M items/s`, `12.09x` speedup over pre-optimization `1088.09 ns`)
+- **Formatter Speedups**: `BM_TimestampFormatter` at `80.62 ns` (`12.40M items/s`, `15.01x` real speedup) and `BM_JsonFormatter` at `505.59 ns` (`1.98M items/s`, `9.22x` real speedup)
+- **Optional `thread_system` Dispatch (`batch16_logs_per_task`, 4 workers)**: `18.11M logs/s` (`55.21 ns/log`) using `thread_system_integration::submit_task()` with `kcenon::thread::make_callable_job()`
 
 ---
 
 ## Test Environment
 
-### Hardware Configuration
+### Hardware and Software Configuration (`2026-12-20`)
 
-**Platform**: Apple M1 (8-core) @ 3.2GHz
-- **CPU**: Apple M1 (8-core: 4 performance + 4 efficiency)
-- **RAM**: 16GB LPDDR4X
-- **Storage**: 512GB NVMe SSD
-- **OS**: macOS Sonoma 14.x
+- **CPU**: Apple M1 (8 cores, ARM64)
+- **RAM**: 8 GB
+- **OS**: macOS 27.2.1 (Build 26B131)
+- **Compiler**: Apple clang 21.0.0 (`clang-2100.4.1.1`), C++20, Release (`-O3 -DNDEBUG`)
+- **Dependencies**: Local `common_system` (`31978e9`) and `thread_system` (`9e27eb5c` vs `1e025c97`) via `-DUNIFIED_USE_LOCAL=ON`
+- **Google Benchmark Invocation**: `--benchmark_repetitions=3 --benchmark_report_aggregates_only=true` (median reported)
 
-**Alternative Test Platforms**:
-- **Linux**: Ubuntu 22.04 LTS, AMD Ryzen 9 5950X, 32GB DDR4
-- **Windows**: Windows 11, Intel Core i9-12900K, 32GB DDR5
+### Build Configuration
 
-### Software Configuration
-
-**Compiler**:
-- Clang 15.0 (macOS)
-- GCC 11.3 (Linux)
-- MSVC 19.34 (Windows)
-
-**Build Settings**:
 ```bash
-cmake -DCMAKE_BUILD_TYPE=Release \
-      -DLOGGER_ENABLE_ASYNC=ON \
-      -DLOGGER_DEFAULT_BUFFER_SIZE=16384 \
-      -DLOGGER_DEFAULT_BATCH_SIZE=200 \
-      -DLOGGER_DEFAULT_QUEUE_SIZE=20000
-```
-
-**Optimization Flags**:
-- `-O3 -march=native -DNDEBUG`
-- LTO (Link-Time Optimization) enabled
-- PGO (Profile-Guided Optimization) for critical paths
-
----
-
-## Core Performance Metrics
-
-### Single-Threaded Performance
-
-| Mode | Throughput | Latency (avg) | Latency (p99) | Memory |
-|------|------------|---------------|---------------|--------|
-| **Async (logger_system)** | **4.34M msg/s** | **148 ns** | **312 ns** | **1.8 MB** |
-| Sync (file writer) | 515K msg/s | 1,940 ns | 4,200 ns | 256 KB |
-| Console only | 583K msg/s | 1,715 ns | 3,800 ns | 128 KB |
-
-**Analysis**:
-- Async mode provides **8.4x higher throughput** than sync mode
-- **13x lower latency** compared to direct file I/O
-- Minimal memory overhead for massive performance gain
-
-### Multi-Threaded Performance
-
-#### Throughput by Thread Count
-
-| Threads | Logger System | spdlog Async | spdlog Sync | Improvement |
-|---------|---------------|--------------|-------------|-------------|
-| **1** | **4.34M msg/s** | 5.35M msg/s | 515K msg/s | -19% vs spdlog async |
-| **4** | **1.07M msg/s** | 785K msg/s | 210K msg/s | **+36% vs spdlog async** |
-| **8** | **412K msg/s** | 240K msg/s | 52K msg/s | **+72% vs spdlog async** |
-| **16** | **390K msg/s** | ~180K msg/s* | ~40K msg/s* | **+117% vs spdlog async** |
-
-*Estimated based on scaling trends
-
-**Key Insights**:
-- **Adaptive batching** provides superior scaling under contention
-- **4 threads**: 24% better than standard async mode
-- **8 threads**: 78% improvement with adaptive batching
-- **16 threads**: 117% boost in high-contention scenarios
-
-#### Performance Scaling Graph
-
-```
-Throughput (msg/s)
-│
-5M ┤●
-   │ ╲
-   │  ╲    ○ = spdlog async
-4M ┤   ●   ● = logger_system
-   │    ╲ ○
-3M ┤     ╲
-   │      ●
-2M ┤       ╲○
-   │        ●
-1M ┤         ╲○●
-   │          ╲ ●○
-500K┤           ╲●○
-   │            ╲●○
-   └────────────────────
-      1    4    8    16
-          Thread Count
+cmake -S . -B build-bench \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_BENCHMARKS=ON \
+  -DUNIFIED_USE_LOCAL=ON
+cmake --build build-bench --parallel
 ```
 
 ---
 
-## Industry Comparisons
+## Official Benchmark Suites
 
-### vs spdlog (Most Popular C++ Logger)
+Measured across `decorator_benchmark` and `logger_benchmarks` comparing pre-optimization (`origin/main` @ `f9b8d4bc`) against Tier 2 optimized standalone (`OFF`) and `thread_system` (`1e025c97`) builds:
 
-#### Single-Threaded Comparison
+| Benchmark | Pre-Opt CPU (ns) | Tier 2 `OFF` CPU (ns) | Tier 2 `OFF` (items/s) | Tier 2 `1e025c97` CPU (ns) | Tier 2 `1e025c97` (items/s) |
+|-----------|-----------------:|----------------------:|-----------------------:|---------------------------:|----------------------------:|
+| `BM_DirectFileWriter` | 1088.09 | 88.25 | 11,331,994 | 89.20 | 11,210,357 |
+| `BM_BufferedDecorator` | 1175.99 | 205.12 | 4,875,180 | 198.06 | 5,048,866 |
+| `BM_DirectConsoleWriter` | 1156.50 | 207.12 | 4,828,117 | 244.07 | 4,097,163 |
+| `BM_AsyncDecorator` | 102.99 | 50.34 | 19,863,639 | 49.80 | 20,081,973 |
+| `BM_ManualNesting_Async` | 106.43 | 44.37 | 22,537,107 | 45.33 | 22,061,065 |
+| `BM_ConsoleAsyncDecorator` | 102.09 | 55.98 | 17,863,943 | 59.19 | 16,896,163 |
+| `BM_BufferedAsyncDecorator` | 72.01 | 56.04 | 17,844,740 | 55.98 | 17,864,766 |
+| `BM_ManualNesting_BufferedAsync` | 71.36 | 57.77 | 17,309,426 | 58.28 | 17,157,102 |
+| `BM_Throughput_SmallMessages` | 71.09 | 57.14 | 17,501,037 | 61.52 | 16,253,801 |
+| `BM_Throughput_LargeMessages` | 69.57 | 72.05 | 13,880,005 | 76.39 | 13,090,999 |
+| `BM_ObjectPool_SingleThread` | 18.35 | 18.35 | 54,485,180 | 18.90 | 52,915,973 |
+| `BM_ThreadLocalObjectPool_SingleThread` | 6.59 | 6.58 | 151,948,611 | 6.67 | 149,977,566 |
+| `BM_ThreadLocalObjectPool_MultiThread/threads:4` | 152.75 | 92.96 | 43,013,884 | 94.51 | 42,210,606 |
+| `BM_ThreadLocalObjectPool_CacheEfficiency/64/threads:4` | 13.14 | 13.14 | 304,343,975 | 13.92 | 278,024,376 |
 
-| Metric | logger_system | spdlog async | Winner |
-|--------|---------------|--------------|--------|
-| **Throughput** | 4.34M msg/s | 5.35M msg/s | spdlog (+23%) |
-| **Latency (avg)** | **148 ns** | 2,325 ns | **logger_system (15.7x)** |
-| **Latency (p99)** | **312 ns** | 4,850 ns | **logger_system (15.5x)** |
-| **Memory** | 1.8 MB | 4.2 MB | **logger_system (-57%)** |
+### Key Architectural Takeaways
 
-**Verdict**: logger_system trades 23% throughput for **15.7x lower latency** and **57% less memory**
-
-#### Multi-Threaded Comparison (4 Threads)
-
-| Metric | logger_system | spdlog async | Winner |
-|--------|---------------|--------------|--------|
-| **Throughput** | **1.07M msg/s** | 785K msg/s | **logger_system (+36%)** |
-| **Latency (avg)** | **186 ns** | 3,120 ns | **logger_system (16.8x)** |
-| **Contention Handling** | Adaptive batching | Lock-based queue | **logger_system** |
-| **CPU Efficiency** | 67% util | 89% util | **logger_system** |
-
-**Verdict**: logger_system excels in multi-threaded scenarios with **36% higher throughput** and **16.8x lower latency**
-
-### vs Boost.Log
-
-| Metric | logger_system | Boost.Log | Improvement |
-|--------|---------------|-----------|-------------|
-| **Throughput (1 thread)** | 4.34M msg/s | 1.2M msg/s | **+262%** |
-| **Throughput (4 threads)** | 1.07M msg/s | 480K msg/s | **+123%** |
-| **Latency** | 148 ns | 833 ns | **5.6x lower** |
-| **Binary Size** | 2.4 MB | 18.7 MB | **87% smaller** |
-| **Compilation Time** | 15 sec | 127 sec | **8.5x faster** |
-
-**Verdict**: logger_system is **dramatically faster** and **significantly lighter** than Boost.Log
-
-### vs glog (Google's Logging Library)
-
-| Metric | logger_system | glog | Improvement |
-|--------|---------------|------|-------------|
-| **Throughput (async)** | 4.34M msg/s | 890K msg/s | **+387%** |
-| **Latency** | 148 ns | 1,124 ns | **7.6x lower** |
-| **Thread Safety** | Lock-free hot path | Mutex-based | Superior |
-| **Configuration** | Runtime | Compile-time flags | More flexible |
-
-**Verdict**: logger_system provides **4.9x higher throughput** with more flexible runtime configuration
-
-### vs log4cxx
-
-| Metric | logger_system | log4cxx | Improvement |
-|--------|---------------|---------|-------------|
-| **Throughput** | 4.34M msg/s | 620K msg/s | **+600%** |
-| **Startup Time** | 8 ms | 340 ms | **42.5x faster** |
-| **Memory** | 1.8 MB | 12.4 MB | **85% less** |
-| **Dependencies** | Header-only fmt | log4j XML parser | Lighter |
-
-**Verdict**: logger_system is **7x faster** with **85% less memory** and minimal dependencies
+- **Default Standalone Async Path (`LOGGER_USE_THREAD_SYSTEM=OFF`)**: `logger::log()` routes async entries through `log_collector` (`std::jthread` + 64-entry chunked `bounded_log_ring`) and `async_writer` (`std::thread` + `queued_writer_base`), keeping the default pipeline completely decoupled from `thread_system::thread_pool`.
+- **Bounded Queue Copy Safety (`BM_Throughput_LargeMessages`)**: `queued_writer_base::try_enqueue()` performs a relaxed `queue_full_` fast-path check before copying 1024-byte payloads outside `queue_mutex_`, preserving near-baseline CPU time (`69.57 ns` vs `71.46-72.05 ns`) while avoiding lock contention on non-full queues.
+- **Decorator Parity**: `writer_builder` compositions (`BM_AsyncDecorator`, `BM_BufferedAsyncDecorator`) achieve equivalent or better throughput compared to legacy manual decorator nesting.
 
 ---
 
-## Scalability Analysis
+## Subsystem Microbenchmarks
 
-### Thread Scaling Efficiency
+Out-of-tree microbenchmarks comparing base (`f9b8d4bc`) and Tier 2 optimized headers/libraries (3 repetitions, median):
 
-| Threads | Ideal Scaling | Actual Throughput | Efficiency |
-|---------|---------------|-------------------|------------|
-| 1 | 4.34M msg/s | 4.34M msg/s | 100% |
-| 2 | 8.68M msg/s | 2.18M msg/s | 25% |
-| 4 | 17.36M msg/s | 1.07M msg/s | 6.2% |
-| 8 | 34.72M msg/s | 412K msg/s | 1.2% |
-| 16 | 69.44M msg/s | 390K msg/s | 0.6% |
-
-**Analysis**:
-- **Shared resource contention** limits perfect scaling
-- **Adaptive batching** reduces contention overhead
-- Performance remains **stable** from 8 to 16 threads
-- Real-world workloads benefit from **consistent performance** under load
-
-### Queue Utilization vs Thread Count
-
-```
-Queue Utilization (%)
-│
-90%┤                    ●
-   │                 ●
-80%┤              ●
-   │           ●
-70%┤        ●
-   │     ●
-60%┤  ●
-   │●
-50%┤
-   └────────────────────
-      1    4    8    16
-          Thread Count
-```
-
-**Key Observations**:
-- Queue utilization increases with thread count
-- Automatic optimization maintains high throughput
-- Adaptive batching prevents queue overflow
-
-### CPU Utilization Efficiency
-
-| Threads | CPU Utilization | Messages/CPU% | Efficiency |
-|---------|-----------------|---------------|------------|
-| 1 | 23% | 188,695 msg/s | Excellent |
-| 4 | 67% | 15,970 msg/s | Good |
-| 8 | 82% | 5,024 msg/s | Acceptable |
-| 16 | 91% | 4,286 msg/s | Moderate |
-
-**Verdict**: Best efficiency at **1-4 threads** for most workloads
+| Microbenchmark | Base CPU (ns) | Head CPU (ns) | Head Throughput (items/s) | Real Speedup |
+|----------------|--------------:|--------------:|--------------------------:|-------------:|
+| `BM_Logger_Sync_String` | 176.77 | 47.46 | 21,068,793 | 3.71x |
+| `BM_Logger_Sync_StringView` | 272.25 | 68.14 | 14,675,339 | 3.99x |
+| `BM_Logger_Async_String` | 191.83 | 59.94 | 16,683,663 | 2.17x |
+| `BM_LogCollector_Enqueue` | 93.65 | 61.04 | 16,383,372 | 1.65x |
+| `BM_AsyncWriter_Noop` | 193.78 | 42.49 | 23,532,700 | 3.45x |
+| `BM_BufferedWriter_Noop` | 58.89 | 47.04 | 21,259,618 | 1.24x |
+| `BM_TimestampFormatter` | 1216.30 | 80.62 | 12,403,549 | 15.01x |
+| `BM_JsonFormatter` | 4502.32 | 505.59 | 1,977,884 | 9.22x |
+| `BM_EscapeJson_Plain` | 991.03 | 60.78 | 16,452,570 | 16.31x |
+| `BM_SmallString_ConstructMove` | 9.23 | 1.61 | 620,515,623 | 5.62x |
 
 ---
 
-## Latency Benchmarks
+## Thread System Integration Benchmarks
 
-### Latency Distribution (Single Thread, Async)
+When `LOGGER_USE_THREAD_SYSTEM=ON` (`KCENON_WITH_THREAD_SYSTEM=ON`), `thread_system_integration::submit_task()` dispatches tasks onto a shared `kcenon::thread::thread_pool`. Adopting `kcenon::thread::make_callable_job()` alongside `thread_system` `1e025c97` yielded the following 9-round interleaved A/B medians:
 
-| Percentile | Latency | Description |
-|------------|---------|-------------|
-| **p50** | 142 ns | Median latency |
-| **p90** | 187 ns | 90% of messages |
-| **p95** | 224 ns | 95% of messages |
-| **p99** | 312 ns | 99% of messages |
-| **p99.9** | 487 ns | 99.9% of messages |
-| **p99.99** | 1,240 ns | Worst 0.01% |
-| **Max** | 3,450 ns | Absolute worst case |
+### Per-Log Task Dispatch (`single_log_per_task`: 50,000 tasks x 1 formatted entry/task)
 
-**Analysis**:
-- **Extremely tight distribution** (p50 to p99: 142ns → 312ns)
-- **Predictable performance** with minimal outliers
-- **Ideal for real-time systems** requiring consistent latency
+| Workers | `9e27eb5c + callback_job` (logs/s) | `1e025c97 + make_callable_job` (logs/s) | Latency (ns/log) | Total Speedup |
+|--------:|-----------------------------------:|----------------------------------------:|-----------------:|--------------:|
+| 1 | 4,317,494 | 5,042,059 | 198.33 | 1.168x (+16.78%) |
+| 4 | 2,233,555 | 4,656,505 | 214.75 | 2.085x (+108.48%) |
+| 8 | 1,118,089 | 3,913,779 | 255.51 | 3.500x (+250.04%) |
 
-### Latency Comparison (p99)
+### Batched Log Dispatch (`batch16_logs_per_task`: 10,000 tasks x 16 formatted entries/task)
 
-```
-Latency p99 (nanoseconds)
-│
-5000ns ┤         ○ spdlog async
-       │
-4000ns ┤
-       │      ○ Boost.Log
-3000ns ┤
-       │   ○ glog
-2000ns ┤
-       │
-1000ns ┤ ○ log4cxx
-       │
- 312ns ┤● logger_system
-       └──────────────────
-```
-
-**Verdict**: logger_system has the **lowest p99 latency** among all tested loggers
-
-### Latency Under Load
-
-| Load (msg/s) | Average Latency | p99 Latency |
-|--------------|-----------------|-------------|
-| 100K | 148 ns | 298 ns |
-| 500K | 152 ns | 312 ns |
-| 1M | 161 ns | 334 ns |
-| 2M | 178 ns | 389 ns |
-| 4M | 203 ns | 467 ns |
-
-**Key Insight**: Latency remains **remarkably stable** even at peak throughput
-
----
-
-## Memory Profiling
-
-### Memory Footprint by Configuration
-
-| Configuration | Baseline | Peak | Average | Notes |
-|---------------|----------|------|---------|-------|
-| **Minimal (console only)** | 128 KB | 256 KB | 180 KB | Development |
-| **File writer (sync)** | 256 KB | 512 KB | 340 KB | Simple apps |
-| **Async (default)** | **1.8 MB** | **2.4 MB** | **2.1 MB** | **Recommended** |
-| **High-performance** | 4.2 MB | 6.8 MB | 5.3 MB | Maximum throughput |
-| **Structured logging** | 2.3 MB | 3.9 MB | 3.0 MB | JSON output |
-
-### Memory Comparison with Competitors
-
-| Logger | Baseline Memory | Peak Memory | Allocations/msg |
-|--------|-----------------|-------------|-----------------|
-| **logger_system** | **1.8 MB** | **2.4 MB** | **0.12** |
-| spdlog | 4.2 MB | 7.1 MB | 0.87 |
-| Boost.Log | 12.4 MB | 18.9 MB | 2.34 |
-| glog | 6.8 MB | 10.2 MB | 1.45 |
-| log4cxx | 15.7 MB | 24.3 MB | 3.12 |
-
-**Verdict**: logger_system has the **lowest memory footprint** with **minimal allocations**
-
-### Memory Allocation Patterns
-
-**Zero-Copy Design**:
-- **0.12 allocations per message** on average
-- **Pre-allocated buffers** for common message sizes
-- **Smart batching** reduces allocation frequency
-- **RAII** ensures automatic cleanup
-
-**AddressSanitizer Results**:
-```bash
-# Clean run - zero memory leaks detected
-==12345==ERROR: LeakSanitizer: detected memory leaks
-# Total: 0 leaks
-# Indirect leaks: 0 bytes in 0 blocks
-```
+| Workers | `9e27eb5c + callback_job` (logs/s) | `1e025c97 + make_callable_job` (logs/s) | Latency (ns/log) | Total Speedup |
+|--------:|-----------------------------------:|----------------------------------------:|-----------------:|--------------:|
+| 1 | 14,182,564 | 14,405,654 | 69.42 | 1.016x (+1.57%) |
+| 4 | 17,106,200 | 18,111,668 | 55.21 | 1.059x (+5.88%) |
+| 8 | 9,626,690 | 10,617,413 | 94.18 | 1.103x (+10.29%) |
 
 ---
 
 ## Benchmark Methodology
 
-### Test Scenarios
+### Available Targets
 
-#### 1. Single-Threaded Throughput Test
-```cpp
-auto logger = create_async_logger("benchmark.log");
-auto start = std::chrono::high_resolution_clock::now();
+- `decorator_benchmark`: Measures direct writers (`BM_DirectFileWriter`, `BM_DirectConsoleWriter`), buffered/async decorator chains (`BM_BufferedDecorator`, `BM_AsyncDecorator`, `BM_BufferedAsyncDecorator`), and manual vs `writer_builder` parity.
+- `logger_benchmarks`: Measures small/large message async throughput (`BM_Throughput_SmallMessages`, `BM_Throughput_LargeMessages`) and object-pool allocation baselines (`BM_ObjectPool_*`, `BM_ThreadLocalObjectPool_*`).
+- `logger_performance_test` (in `integration_tests/performance/`): Validates async vs sync batch comparison (`AsyncVsSyncComparison`, 20,000 messages after warmup with a 65,536-entry ring buffer).
 
-for (int i = 0; i < 10'000'000; ++i) {
-    logger->log(log_level::info, "Test message {}", i);
-}
+### Reproducing Locally
 
-auto end = std::chrono::high_resolution_clock::now();
-auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-auto throughput = (10'000'000.0 / duration.count()) * 1'000'000;
+```bash
+# Configure Release build with benchmarks enabled
+cmake --preset release -DBUILD_BENCHMARKS=ON -DUNIFIED_USE_LOCAL=ON
+cmake --build --preset release --parallel
+
+# Run Google Benchmark suites with median aggregation
+./build/release/bin/decorator_benchmark \
+  --benchmark_repetitions=3 \
+  --benchmark_report_aggregates_only=true
+
+./build/release/bin/logger_benchmarks \
+  --benchmark_repetitions=3 \
+  --benchmark_report_aggregates_only=true
 ```
-
-#### 2. Multi-Threaded Contention Test
-```cpp
-auto logger = create_async_logger("benchmark.log");
-std::vector<std::thread> threads;
-
-for (int t = 0; t < thread_count; ++t) {
-    threads.emplace_back([&logger, t]() {
-        for (int i = 0; i < messages_per_thread; ++i) {
-            logger->log(log_level::info, "Thread {} message {}", t, i);
-        }
-    });
-}
-
-for (auto& thread : threads) {
-    thread.join();
-}
-```
-
-#### 3. Latency Measurement Test
-```cpp
-std::vector<std::chrono::nanoseconds> latencies;
-latencies.reserve(10'000);
-
-for (int i = 0; i < 10'000; ++i) {
-    auto start = std::chrono::high_resolution_clock::now();
-    logger->log(log_level::info, "Latency test {}", i);
-    auto end = std::chrono::high_resolution_clock::now();
-    latencies.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start));
-}
-
-// Calculate percentiles
-std::sort(latencies.begin(), latencies.end());
-auto p50 = latencies[latencies.size() * 0.50];
-auto p99 = latencies[latencies.size() * 0.99];
-```
-
-### Measurement Tools
-
-**Performance Counters**:
-- `std::chrono::high_resolution_clock` for timing
-- `perf` (Linux) for CPU profiling
-- `Instruments` (macOS) for time profiling
-- Custom metrics collection in logger
-
-**Memory Analysis**:
-- AddressSanitizer for leak detection
-- Valgrind Massif for heap profiling
-- Custom allocation tracking
-
-**Verification**:
-- Multiple runs (10+ iterations) for statistical significance
-- Warm-up period to eliminate cold-start effects
-- Isolated test environment (no background processes)
-- Results validated across multiple platforms
 
 ### Benchmark Caveats
 
-**Important Considerations**:
-1. **Platform-specific results**: Performance varies by CPU architecture, OS, compiler
-2. **Workload dependency**: Real-world patterns may differ from synthetic benchmarks
-3. **Configuration impact**: Buffer sizes, batch sizes significantly affect performance
-4. **I/O bottlenecks**: Disk speed limits ultimate throughput for file writers
-5. **Compiler optimizations**: Build flags can change results by 20-30%
-
-**Recommended Testing**:
-- Run benchmarks on **your target platform**
-- Use **realistic message patterns** from your application
-- Test with **production-like configurations**
-- Measure both **throughput and latency** for your use case
+1. **Platform Variance**: Numbers reflect Apple M1 Release builds; x86_64 Linux/Windows servers exhibit different core counts, cache sizes, and filesystem flush latencies.
+2. **I/O Saturation**: File-backed benchmarks depend on OS page-cache and NVMe behavior; noop/memory sinks isolate queueing and formatting costs.
+3. **Build Configuration**: Always measure in `Release` (`-O3 -DNDEBUG`) with sanitizers disabled.
 
 ---
 
 ## Performance Regression Baselines
 
-For continuous performance monitoring, see:
-- [BASELINE.md](performance/BASELINE.md) - CI/CD performance baselines
-- [Benchmark Action Results](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml)
+Continuous regression checks are tracked via:
+- [docs/performance/BASELINE.md](performance/BASELINE.md) (`v1.2.0` baseline tables)
+- [Benchmarks Workflow](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml)
 
 **Regression Thresholds**:
-- **Throughput**: ±5% tolerance
-- **Latency**: ±10% tolerance (more variable)
+- **Throughput**: ±5% tolerance against host baseline
+- **Latency**: ±10% tolerance
 - **Memory**: ±2% tolerance
 
 ---
 
 ## See Also
 
-- [Architecture Overview](ARCHITECTURE.md) - System design and internals
-- [Performance Guide](guides/PERFORMANCE.md) - Optimization tips and tuning
-- [Production Quality](PRODUCTION_QUALITY.md) - CI/CD and quality metrics
-- [Getting Started](guides/GETTING_STARTED.md) - Quick start guide
+- [Performance Baseline](performance/BASELINE.md) — Complete Tier 2 and interleaved A/B baseline tables
+- [Decorator Performance](performance/DECORATOR_PERFORMANCE.md) — Decorator pattern cost analysis
+- [Architecture Overview](ARCHITECTURE.md) — System design and async pipeline internals
+- [Performance Guide](guides/PERFORMANCE.md) — Application-level tuning recommendations
+- [Production Quality](PRODUCTION_QUALITY.md) — CI, sanitizer, and quality metrics

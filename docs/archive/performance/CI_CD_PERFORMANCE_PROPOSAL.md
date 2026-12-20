@@ -3,10 +3,12 @@ doc_id: "LOG-PERF-007"
 doc_title: "CI/CD 성능 지표 자동화 제안서"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "logger_system"
 category: "PERF"
 ---
+
+> **Deprecated / Archived**: Historical CI/CD performance automation proposal superseded by active workflows in `.github/workflows/` and [BASELINE.md](../../performance/BASELINE.md).
 
 # CI/CD 성능 지표 자동화 제안서
 

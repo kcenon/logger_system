@@ -53,8 +53,8 @@ ENABLE_PREPROCESSING   = YES
 MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = NO
 SEARCH_INCLUDES        = YES
-INCLUDE_PATH           = sources
-PREDEFINED             = USE_THREAD_SYSTEM
+INCLUDE_PATH           = ./include
+PREDEFINED             = LOGGER_HAS_THREAD_SYSTEM
 ALIASES                = "thread_safety=@par Thread Safety:^^" \
                          "performance=@par Performance:^^"
 
@@ -83,7 +83,7 @@ VERBATIM_HEADERS       = YES
 ALPHABETICAL_INDEX     = YES
 COLS_IN_ALPHA_INDEX    = 5
 
-INPUT                  = README.md ARCHITECTURE.md SECURITY.md \
+INPUT                  = README.md SECURITY.md \
                          include/kcenon/logger \
                          src \
                          docs \
@@ -103,7 +103,8 @@ EXCLUDE                = ./build \
                          ./build_test \
                          ./vcpkg \
                          ./vcpkg_installed \
-                         ./documents
+                         ./documents \
+                         ./docs/archive
 EXCLUDE_PATTERNS       = */CMakeFiles/* \
                          */.git/* \
                          */build*/* \

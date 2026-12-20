@@ -3,10 +3,12 @@ doc_id: "LOG-ARCH-008"
 doc_title: "Logger System - 프로젝트 구조"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "logger_system"
 category: "ARCH"
 ---
+
+> **Deprecated / Archived**: Superseded by [docs/PROJECT_STRUCTURE.kr.md](../../PROJECT_STRUCTURE.kr.md).
 
 # Logger System - 프로젝트 구조
 

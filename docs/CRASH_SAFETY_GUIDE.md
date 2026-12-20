@@ -1,5 +1,5 @@
 ---
-doc_id: "LOG-GUID-002b"
+doc_id: "LOG-GUID-034"
 doc_title: "Crash-Safe Logger Guide"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
@@ -24,7 +24,7 @@ category: "GUID"
 - [Performance Overhead](#performance-overhead)
 - [When to Use](#when-to-use)
 - [Combined Usage](#combined-usage)
-  - [Local Crash Safety + Network Forwarding](#local-crash-safety--network-forwarding)
+  - [Local Crash Safety and Network Forwarding](#local-crash-safety-and-network-forwarding)
   - [Server-Side Crash Safety](#server-side-crash-safety)
   - [Complete Production Topology](#complete-production-topology)
 - [Best Practices](#best-practices)
@@ -54,55 +54,11 @@ The crash-safe logger guarantees log persistence during application crashes thro
 
 ### How It Works
 
-```
-┌─────────────────────────────────────────────────────────┐
-│              Normal Operation Flow                       │
-│                                                          │
-│  Application Code                                        │
-│       │                                                  │
-│       ▼                                                  │
-│  logger->log(...)                                        │
-│       │                                                  │
-│       ▼                                                  │
-│  crash_safe_logger                                       │
-│       │                                                  │
-│       ▼                                                  │
-│  underlying_logger (buffered)                            │
-│       │                                                  │
-│       ▼                                                  │
-│  Periodic Flush (auto_flush_interval)                    │
-│       │                                                  │
-│       ▼                                                  │
-│  Disk Storage                                            │
-└─────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────┐
-│              Crash Scenario Flow                         │
-│                                                          │
-│  Application Code                                        │
-│       │                                                  │
-│       ▼                                                  │
-│  CRASH (SIGSEGV/SIGABRT)                                │
-│       │                                                  │
-│       ▼                                                  │
-│  Signal Handler (async-signal-safe)                      │
-│       │                                                  │
-│       ▼                                                  │
-│  emergency_flush()                                       │
-│       │                                                  │
-│       ├─ Set emergency flag (atomic)                     │
-│       │                                                  │
-│       ├─ Try flush_mutex_.try_lock()                     │
-│       │                                                  │
-│       └─ Flush buffered logs (best-effort)               │
-│       │                                                  │
-│       ▼                                                  │
-│  Disk Storage (logs saved!)                              │
-│       │                                                  │
-│       ▼                                                  │
-│  Chain to original signal handler or exit               │
-└─────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/crash-safety-flush-sequence-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/diagrams/crash-safety-flush-sequence.svg">
+  <img src="assets/diagrams/crash-safety-flush-sequence.svg" alt="Crash-safe logger normal periodic flush and async-signal-safe emergency flush sequence">
+</picture>
 
 **Header File**: `include/kcenon/logger/safety/crash_safe_logger.h`
 
@@ -480,7 +436,7 @@ safe_logger->set_auto_flush_interval(std::chrono::seconds(1));
 
 ## Combined Usage
 
-### Local Crash Safety + Network Forwarding
+### Local Crash Safety and Network Forwarding
 
 Combine crash-safe logging locally with network forwarding to a central server.
 

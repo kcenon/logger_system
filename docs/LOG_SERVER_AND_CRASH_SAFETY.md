@@ -51,7 +51,7 @@ logger_system provides two advanced features for production-grade logging infras
 - [When to Use](CRASH_SAFETY_GUIDE.md#when-to-use)
 
 ### Combined Usage
-- [Local Crash Safety + Network Forwarding](CRASH_SAFETY_GUIDE.md#local-crash-safety--network-forwarding)
+- [Local Crash Safety and Network Forwarding](CRASH_SAFETY_GUIDE.md#local-crash-safety-and-network-forwarding)
 - [Server-Side Crash Safety](CRASH_SAFETY_GUIDE.md#server-side-crash-safety)
 - [Complete Production Topology](CRASH_SAFETY_GUIDE.md#complete-production-topology)
 

@@ -1,5 +1,5 @@
 ---
-doc_id: "LOG-GUID-002a"
+doc_id: "LOG-GUID-033"
 doc_title: "Log Server Guide"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"

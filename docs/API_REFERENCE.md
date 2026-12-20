@@ -2,7 +2,7 @@
 doc_id: "LOG-API-002"
 doc_title: "API Reference"
 doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "logger_system"
 category: "API"
@@ -14,8 +14,8 @@ category: "API"
 
 > **SSOT**: This document is the single source of truth for **API Reference**.
 
-**Version**: 0.5.0.0
-**Last Updated**: 2026-02-08
+**Version**: 1.0.0
+**Last Updated**: 2026-12-21
 
 This document has been split into focused sub-documents for easier navigation.
 
@@ -29,17 +29,17 @@ This document has been split into focused sub-documents for easier navigation.
 
 ## Overview
 
-The Logger System (v5.0) provides a high-performance, thread-safe logging framework with:
+The Logger System (`1.0.0`) provides a high-performance, thread-safe logging framework with:
 
-- **Dual API Design**: Supports both `common::interfaces::ILogger` (standardized) and native `logger_system::log_level` (backward compatible)
-- **Standalone Mode**: No external dependencies required (uses `std::jthread` internally)
-- **Optional Integration**: Thread_system integration is optional since v3.0
+- **Dual API Design**: Supports both `common::interfaces::ILogger` (standardized) and native `kcenon::logger::log_level` (aliased to `common::interfaces::log_level`)
+- **Standalone Mode**: No external threading dependencies required (uses `std::jthread` internally)
+- **Optional Integration**: `thread_system` integration is optional (`KCENON_WITH_THREAD_SYSTEM` / `LOGGER_USE_THREAD_SYSTEM`)
 - **C++20 Features**: Leverages Concepts and `source_location` for enhanced developer experience
-- **Unified Log Context** (v3.3.0): Thread-safe, category-based context management with type-safe storage
-- **Structured Logging** (v3.1.0): Fluent builder API for creating structured log entries with arbitrary fields
-- **Writer Builder** (v4.1.0): Fluent decorator composition for building complex writer configurations
-- **Log Sampling** (v3.3.0): Multiple sampling strategies (random, rate limiting, adaptive, hash-based) for high-volume scenarios
-- **Real-time Analysis** (v3.2.0): Anomaly detection with error spike, pattern matching, and rate anomaly alerts
+- **Unified Log Context**: Thread-safe, category-based context management with type-safe storage via `logger->context()`
+- **Structured Logging**: Fluent builder API (`log_structured(level)`) for creating structured log entries with arbitrary fields
+- **Writer Builder**: Fluent decorator composition (`writer_builder`) for building complex writer configurations
+- **Log Sampling**: Multiple sampling strategies (random, rate limiting, adaptive, hash-based) for high-volume scenarios
+- **Real-time Analysis**: Anomaly detection with error spike, pattern matching, and rate anomaly alerts
 
 ## Quick Links
 
@@ -75,4 +75,4 @@ The Logger System (v5.0) provides a high-performance, thread-safe logging framew
 
 ---
 
-*Last Updated: 2026-02-08*
+*Last Updated: 2026-12-21*
