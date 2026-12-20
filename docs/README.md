@@ -1,19 +1,18 @@
 ---
 doc_id: "LOG-GUID-004"
 doc_title: "Logger System Documentation Registry"
-doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_version: "2.0.0"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "logger_system"
 category: "GUID"
 ---
 
-# Logger System — Documentation Registry
+# Logger System -- Documentation Registry
 
-> **SSOT**: This file is the single source of truth for the documentation index
-> of **logger_system**.
+> **SSOT**: This file is the single source of truth for the documentation index of **logger_system**.
 
-Total documents: **75**
+Total documents: **77**
 
 ## Document Index
 
@@ -22,17 +21,16 @@ Total documents: **75**
 | 1 | LOG-ARCH-001 | Logger System 아키텍처 | [ARCHITECTURE.kr.md](./ARCHITECTURE.kr.md) | Released |
 | 2 | LOG-ARCH-002 | Logger System Architecture | [ARCHITECTURE.md](./ARCHITECTURE.md) | Released |
 | 3 | LOG-ARCH-003 | Dependency Architecture | [DEPENDENCY_ARCHITECTURE.md](./DEPENDENCY_ARCHITECTURE.md) | Released |
-| 4 | LOG-ARCH-004 | Architecture - Logger System | [ARCHITECTURE.md](./advanced/ARCHITECTURE.md) | Released |
-| 5 | LOG-ARCH-005 | Conditional Compilation Refactoring Strategy | [CONDITIONAL_COMPILATION_REFACTORING.md](./advanced/CONDITIONAL_COMPILATION_REFACTORING.md) | Released |
-| 6 | LOG-ARCH-006 | 로거 시스템 아키텍처 | [LOGGER_SYSTEM_ARCHITECTURE.kr.md](./advanced/LOGGER_SYSTEM_ARCHITECTURE.kr.md) | Released |
-| 7 | LOG-ARCH-007 | Logger System Architecture | [LOGGER_SYSTEM_ARCHITECTURE.md](./advanced/LOGGER_SYSTEM_ARCHITECTURE.md) | Released |
-| 8 | LOG-ARCH-008 | Logger System - 프로젝트 구조 | [STRUCTURE.kr.md](./advanced/STRUCTURE.kr.md) | Released |
-| 9 | LOG-ARCH-009 | Logger System - Project Structure | [STRUCTURE.md](./advanced/STRUCTURE.md) | Released |
-| 10 | LOG-API-001 | API 레퍼런스 | [API_REFERENCE.kr.md](./API_REFERENCE.kr.md) | Released |
-| 11 | LOG-API-002 | API Reference | [API_REFERENCE.md](./API_REFERENCE.md) | Released |
-| 12 | LOG-FEAT-001 | Logger System - 상세 기능 | [FEATURES.kr.md](./FEATURES.kr.md) | Released |
-| 13 | LOG-FEAT-002 | Logger System Features | [FEATURES.md](./FEATURES.md) | Released |
-| 13a | LOG-FEAT-003 | Logger System Production Feature Matrix | [FEATURE_MATRIX.md](./FEATURE_MATRIX.md) | Released |
+| 4 | LOG-ARCH-005 | Conditional Compilation Refactoring Strategy | [CONDITIONAL_COMPILATION_REFACTORING.md](./advanced/CONDITIONAL_COMPILATION_REFACTORING.md) | Released |
+| 5 | LOG-API-001 | API 레퍼런스 | [API_REFERENCE.kr.md](./API_REFERENCE.kr.md) | Released |
+| 6 | LOG-API-002 | API Reference | [API_REFERENCE.md](./API_REFERENCE.md) | Released |
+| 7 | LOG-API-003 | API Quick Reference | [API_QUICK_REFERENCE.md](./API_QUICK_REFERENCE.md) | Released |
+| 8 | LOG-API-004 | API Reference - Core | [API_REFERENCE_CORE.md](./API_REFERENCE_CORE.md) | Released |
+| 9 | LOG-API-005 | API Reference - Writers | [API_REFERENCE_WRITERS.md](./API_REFERENCE_WRITERS.md) | Released |
+| 10 | LOG-API-006 | API Reference - Security | [API_REFERENCE_SECURITY.md](./API_REFERENCE_SECURITY.md) | Released |
+| 11 | LOG-FEAT-001 | Logger System - 상세 기능 | [FEATURES.kr.md](./FEATURES.kr.md) | Released |
+| 12 | LOG-FEAT-002 | Logger System Features | [FEATURES.md](./FEATURES.md) | Released |
+| 13 | LOG-FEAT-003 | Logger System Production Feature Matrix | [FEATURE_MATRIX.md](./FEATURE_MATRIX.md) | Released |
 | 14 | LOG-GUID-001 | Configuration Strategies Guide | [CONFIGURATION_STRATEGIES.md](./CONFIGURATION_STRATEGIES.md) | Released |
 | 15 | LOG-GUID-002 | Log Server and Crash-Safe Logger | [LOG_SERVER_AND_CRASH_SAFETY.md](./LOG_SERVER_AND_CRASH_SAFETY.md) | Released |
 | 16 | LOG-GUID-003 | Logger System 문서 | [README.kr.md](./README.kr.md) | Released |
@@ -58,76 +56,77 @@ Total documents: **75**
 | 36 | LOG-GUID-024 | Logger System Integration Guide | [README.md](./integration/README.md) | Released |
 | 37 | LOG-GUID-025 | thread_system 통합 가이드 | [THREAD_SYSTEM.kr.md](./integration/THREAD_SYSTEM.kr.md) | Released |
 | 38 | LOG-GUID-026 | Async Integration Guide | [THREAD_SYSTEM.md](./integration/THREAD_SYSTEM.md) | Released |
-| 38a | LOG-GUID-027 | Getting Started with logger_system | [GETTING_STARTED.md](./GETTING_STARTED.md) | Released |
-| 39 | LOG-PERF-001 | Logger System 성능 벤치마크 | [BENCHMARKS.kr.md](./BENCHMARKS.kr.md) | Released |
-| 40 | LOG-PERF-002 | Logger System Performance Benchmarks | [BENCHMARKS.md](./BENCHMARKS.md) | Released |
-| 41 | LOG-PERF-003 | Logger System 성능 가이드 | [PERFORMANCE.kr.md](./guides/PERFORMANCE.kr.md) | Released |
-| 42 | LOG-PERF-004 | Logger System Performance Guide | [PERFORMANCE.md](./guides/PERFORMANCE.md) | Released |
-| 43 | LOG-PERF-005 | Logger System - 성능 기준 메트릭 | [BASELINE.kr.md](./performance/BASELINE.kr.md) | Released |
-| 44 | LOG-PERF-006 | Logger System - Performance Baseline Metrics | [BASELINE.md](./performance/BASELINE.md) | Released |
-| 45 | LOG-PERF-007 | CI/CD 성능 지표 자동화 제안서 | [CI_CD_PERFORMANCE_PROPOSAL.md](./performance/CI_CD_PERFORMANCE_PROPOSAL.md) | Released |
-| 46 | LOG-PERF-008 | Decorator Pattern Performance Characteristics | [DECORATOR_PERFORMANCE.md](./performance/DECORATOR_PERFORMANCE.md) | Released |
-| 47 | LOG-MIGR-001 | Migration Guide - Logger System | [MIGRATION.md](./advanced/MIGRATION.md) | Released |
-| 48 | LOG-MIGR-002 | Decorator Pattern Writer Migration Guide | [DECORATOR_MIGRATION.md](./guides/DECORATOR_MIGRATION.md) | Released |
-| 49 | LOG-MIGR-003 | 로거 시스템 마이그레이션 가이드 | [MIGRATION_GUIDE.kr.md](./guides/MIGRATION_GUIDE.kr.md) | Released |
-| 50 | LOG-MIGR-004 | Logger System Migration Guide | [MIGRATION_GUIDE.md](./guides/MIGRATION_GUIDE.md) | Released |
-| 51 | LOG-INTR-001 | Logger System Integration Guide | [INTEGRATION.md](./guides/INTEGRATION.md) | Released |
-| 52 | LOG-INTR-002 | OpenTelemetry Integration Guide | [OPENTELEMETRY.md](./guides/OPENTELEMETRY.md) | Released |
-| 53 | LOG-QUAL-001 | Logger System 프로덕션 품질 | [PRODUCTION_QUALITY.kr.md](./PRODUCTION_QUALITY.kr.md) | Released |
-| 54 | LOG-QUAL-002 | Logger System Production Quality | [PRODUCTION_QUALITY.md](./PRODUCTION_QUALITY.md) | Released |
-| 55 | LOG-QUAL-004 | Feature-Test-Module Traceability Matrix | [TRACEABILITY.md](./TRACEABILITY.md) | Released |
-| 56 | LOG-QUAL-003 | Testing Guide | [TESTING_GUIDE.md](./contributing/TESTING_GUIDE.md) | Released |
-| 57 | LOG-SECU-001 | Security Module Guide | [SECURITY_GUIDE.md](./SECURITY_GUIDE.md) | Released |
-| 58 | LOG-SECU-002 | 보안 가이드 | [SECURITY.kr.md](./guides/SECURITY.kr.md) | Released |
-| 59 | LOG-SECU-003 | Security Guide | [SECURITY.md](./guides/SECURITY.md) | Released |
-| 60 | LOG-ADR-001 | ADR-001: Decorator Pattern for Writer Composition | [ADR-001-decorator-pattern-adoption.md](./adr/ADR-001-decorator-pattern-adoption.md) | Accepted |
-| 61 | LOG-ADR-002 | ADR-002: Async Writer Architecture | [ADR-002-async-writer-architecture.md](./adr/ADR-002-async-writer-architecture.md) | Accepted |
-| 62 | LOG-PROJ-001 | 변경 이력 - Logger System | [CHANGELOG.kr.md](./CHANGELOG.kr.md) | Released |
-| 63 | LOG-PROJ-002 | Changelog - Logger System | [CHANGELOG.md](./CHANGELOG.md) | Released |
-| 64 | LOG-PROJ-003 | Logger System 프로젝트 구조 | [PROJECT_STRUCTURE.kr.md](./PROJECT_STRUCTURE.kr.md) | Released |
-| 65 | LOG-PROJ-004 | Logger System Project Structure | [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md) | Released |
-| 66 | LOG-PROJ-005 | SOUP List &mdash; logger_system | [SOUP.md](./SOUP.md) | Released |
-| 67 | LOG-PROJ-006 | Logger System CI/CD 대시보드 | [CI_CD_DASHBOARD.kr.md](./advanced/CI_CD_DASHBOARD.kr.md) | Released |
-| 68 | LOG-PROJ-007 | Logger System CI/CD Dashboard | [CI_CD_DASHBOARD.md](./advanced/CI_CD_DASHBOARD.md) | Released |
-| 69 | LOG-PROJ-008 | Logger System 기여하기 | [CONTRIBUTING.kr.md](./contributing/CONTRIBUTING.kr.md) | Released |
-| 70 | LOG-PROJ-009 | Contributing to Logger System | [CONTRIBUTING.md](./contributing/CONTRIBUTING.md) | Released |
-| 71 | LOG-PROJ-010 | Korean Translation Summary | [TRANSLATION_SUMMARY.md](./contributing/TRANSLATION_SUMMARY.md) | Released |
-| 72 | LOG-GUID-027 | Getting Started Tutorial (long-form) | [GETTING_STARTED.md](./GETTING_STARTED.md) | Released |
-| 73 | LOG-PROJ-011 | Ecosystem Integration Map | [ECOSYSTEM.md](./ECOSYSTEM.md) | Released |
-| 74 | LOG-GUID-028 | Logger System Build Guide | [BUILD.md](./guides/BUILD.md) | Released |
-| 75 | LOG-GUID-029 | Logger System Troubleshooting Guide | [TROUBLESHOOTING.md](./guides/TROUBLESHOOTING.md) | Released |
+| 39 | LOG-GUID-027 | Getting Started with logger_system | [GETTING_STARTED.md](./GETTING_STARTED.md) | Released |
+| 40 | LOG-GUID-028 | Logger System Build Guide | [BUILD.md](./guides/BUILD.md) | Released |
+| 41 | LOG-GUID-029 | Logger System Troubleshooting Guide | [TROUBLESHOOTING.md](./guides/TROUBLESHOOTING.md) | Released |
+| 42 | LOG-GUID-030 | Configuration Strategies - Basic | [CONFIG_STRATEGIES_BASIC.md](./CONFIG_STRATEGIES_BASIC.md) | Released |
+| 43 | LOG-GUID-031 | README Editing Policy | [README_POLICY.md](./contributing/README_POLICY.md) | Released |
+| 44 | LOG-GUID-032 | Configuration Strategies - Advanced | [CONFIG_STRATEGIES_ADVANCED.md](./CONFIG_STRATEGIES_ADVANCED.md) | Released |
+| 45 | LOG-GUID-033 | Log Server Guide | [LOG_SERVER_GUIDE.md](./LOG_SERVER_GUIDE.md) | Released |
+| 46 | LOG-GUID-034 | Crash-Safe Logger Guide | [CRASH_SAFETY_GUIDE.md](./CRASH_SAFETY_GUIDE.md) | Released |
+| 47 | LOG-PERF-001 | Logger System 성능 벤치마크 | [BENCHMARKS.kr.md](./BENCHMARKS.kr.md) | Released |
+| 48 | LOG-PERF-002 | Logger System Performance Benchmarks | [BENCHMARKS.md](./BENCHMARKS.md) | Released |
+| 49 | LOG-PERF-003 | Logger System 성능 가이드 | [PERFORMANCE.kr.md](./guides/PERFORMANCE.kr.md) | Released |
+| 50 | LOG-PERF-004 | Logger System Performance Guide | [PERFORMANCE.md](./guides/PERFORMANCE.md) | Released |
+| 51 | LOG-PERF-005 | Logger System - 성능 기준 메트릭 | [BASELINE.kr.md](./performance/BASELINE.kr.md) | Released |
+| 52 | LOG-PERF-006 | Logger System - Performance Baseline Metrics | [BASELINE.md](./performance/BASELINE.md) | Released |
+| 53 | LOG-PERF-008 | Decorator Pattern Performance Characteristics | [DECORATOR_PERFORMANCE.md](./performance/DECORATOR_PERFORMANCE.md) | Released |
+| 54 | LOG-MIGR-002 | Decorator Pattern Writer Migration Guide | [DECORATOR_MIGRATION.md](./guides/DECORATOR_MIGRATION.md) | Released |
+| 55 | LOG-MIGR-003 | 로거 시스템 마이그레이션 가이드 | [MIGRATION_GUIDE.kr.md](./guides/MIGRATION_GUIDE.kr.md) | Released |
+| 56 | LOG-MIGR-004 | Logger System Migration Guide | [MIGRATION_GUIDE.md](./guides/MIGRATION_GUIDE.md) | Released |
+| 57 | LOG-INTR-001 | Logger System Integration Guide | [INTEGRATION.md](./guides/INTEGRATION.md) | Released |
+| 58 | LOG-INTR-002 | OpenTelemetry Integration Guide | [OPENTELEMETRY.md](./guides/OPENTELEMETRY.md) | Released |
+| 59 | LOG-INTR-003 | Ecosystem Integration | [ECOSYSTEM.md](./ECOSYSTEM.md) | Released |
+| 60 | LOG-QUAL-001 | Logger System 프로덕션 품질 | [PRODUCTION_QUALITY.kr.md](./PRODUCTION_QUALITY.kr.md) | Released |
+| 61 | LOG-QUAL-002 | Logger System Production Quality | [PRODUCTION_QUALITY.md](./PRODUCTION_QUALITY.md) | Released |
+| 62 | LOG-QUAL-003 | Testing Guide | [TESTING_GUIDE.md](./contributing/TESTING_GUIDE.md) | Released |
+| 63 | LOG-QUAL-004 | Feature-Test-Module Traceability Matrix | [TRACEABILITY.md](./TRACEABILITY.md) | Released |
+| 64 | LOG-QUAL-005 | Test & CI Inventory | [TEST_INVENTORY.md](./TEST_INVENTORY.md) | Released |
+| 65 | LOG-COMP-001 | ISO/IEC 27001 Control Mapping | [iso-27001.md](./compliance/iso-27001.md) | Released |
+| 66 | LOG-SECU-001 | Security Module Guide | [SECURITY_GUIDE.md](./SECURITY_GUIDE.md) | Released |
+| 67 | LOG-SECU-002 | 보안 가이드 | [SECURITY.kr.md](./guides/SECURITY.kr.md) | Released |
+| 68 | LOG-SECU-003 | Security Guide | [SECURITY.md](./guides/SECURITY.md) | Released |
+| 69 | LOG-ADR-001 | ADR-001: Decorator Pattern for Writer Composition | [ADR-001-decorator-pattern-adoption.md](./adr/ADR-001-decorator-pattern-adoption.md) | Accepted |
+| 70 | LOG-ADR-002 | ADR-002: Async Writer Architecture | [ADR-002-async-writer-architecture.md](./adr/ADR-002-async-writer-architecture.md) | Accepted |
+| 71 | LOG-PROJ-003 | Logger System 프로젝트 구조 | [PROJECT_STRUCTURE.kr.md](./PROJECT_STRUCTURE.kr.md) | Released |
+| 72 | LOG-PROJ-004 | Logger System Project Structure | [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md) | Released |
+| 73 | LOG-PROJ-005 | SOUP List &mdash; logger_system | [SOUP.md](./SOUP.md) | Released |
+| 74 | LOG-PROJ-006 | Logger System CI/CD 대시보드 | [CI_CD_DASHBOARD.kr.md](./advanced/CI_CD_DASHBOARD.kr.md) | Released |
+| 75 | LOG-PROJ-007 | Logger System CI/CD Dashboard | [CI_CD_DASHBOARD.md](./advanced/CI_CD_DASHBOARD.md) | Released |
+| 76 | LOG-PROJ-008 | Logger System 기여하기 | [CONTRIBUTING.kr.md](./contributing/CONTRIBUTING.kr.md) | Released |
+| 77 | LOG-PROJ-009 | Contributing to Logger System | [CONTRIBUTING.md](./contributing/CONTRIBUTING.md) | Released |
 
 ## Documents by Category
 
-### Architecture (9)
+### Architecture (4)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
 | LOG-ARCH-001 | Logger System 아키텍처 | [ARCHITECTURE.kr.md](./ARCHITECTURE.kr.md) | Released |
 | LOG-ARCH-002 | Logger System Architecture | [ARCHITECTURE.md](./ARCHITECTURE.md) | Released |
 | LOG-ARCH-003 | Dependency Architecture | [DEPENDENCY_ARCHITECTURE.md](./DEPENDENCY_ARCHITECTURE.md) | Released |
-| LOG-ARCH-004 | Architecture - Logger System | [ARCHITECTURE.md](./advanced/ARCHITECTURE.md) | Released |
 | LOG-ARCH-005 | Conditional Compilation Refactoring Strategy | [CONDITIONAL_COMPILATION_REFACTORING.md](./advanced/CONDITIONAL_COMPILATION_REFACTORING.md) | Released |
-| LOG-ARCH-006 | 로거 시스템 아키텍처 | [LOGGER_SYSTEM_ARCHITECTURE.kr.md](./advanced/LOGGER_SYSTEM_ARCHITECTURE.kr.md) | Released |
-| LOG-ARCH-007 | Logger System Architecture | [LOGGER_SYSTEM_ARCHITECTURE.md](./advanced/LOGGER_SYSTEM_ARCHITECTURE.md) | Released |
-| LOG-ARCH-008 | Logger System - 프로젝트 구조 | [STRUCTURE.kr.md](./advanced/STRUCTURE.kr.md) | Released |
-| LOG-ARCH-009 | Logger System - Project Structure | [STRUCTURE.md](./advanced/STRUCTURE.md) | Released |
 
-### API Reference (2)
+### API Reference (6)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
 | LOG-API-001 | API 레퍼런스 | [API_REFERENCE.kr.md](./API_REFERENCE.kr.md) | Released |
 | LOG-API-002 | API Reference | [API_REFERENCE.md](./API_REFERENCE.md) | Released |
+| LOG-API-003 | API Quick Reference | [API_QUICK_REFERENCE.md](./API_QUICK_REFERENCE.md) | Released |
+| LOG-API-004 | API Reference - Core | [API_REFERENCE_CORE.md](./API_REFERENCE_CORE.md) | Released |
+| LOG-API-005 | API Reference - Writers | [API_REFERENCE_WRITERS.md](./API_REFERENCE_WRITERS.md) | Released |
+| LOG-API-006 | API Reference - Security | [API_REFERENCE_SECURITY.md](./API_REFERENCE_SECURITY.md) | Released |
 
-### Features (2)
+### Features (3)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
 | LOG-FEAT-001 | Logger System - 상세 기능 | [FEATURES.kr.md](./FEATURES.kr.md) | Released |
 | LOG-FEAT-002 | Logger System Features | [FEATURES.md](./FEATURES.md) | Released |
+| LOG-FEAT-003 | Logger System Production Feature Matrix | [FEATURE_MATRIX.md](./FEATURE_MATRIX.md) | Released |
 
-### Guides (28)
+### Guides (33)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
@@ -159,8 +158,13 @@ Total documents: **75**
 | LOG-GUID-027 | Getting Started with logger_system | [GETTING_STARTED.md](./GETTING_STARTED.md) | Released |
 | LOG-GUID-028 | Logger System Build Guide | [BUILD.md](./guides/BUILD.md) | Released |
 | LOG-GUID-029 | Logger System Troubleshooting Guide | [TROUBLESHOOTING.md](./guides/TROUBLESHOOTING.md) | Released |
+| LOG-GUID-030 | Configuration Strategies - Basic | [CONFIG_STRATEGIES_BASIC.md](./CONFIG_STRATEGIES_BASIC.md) | Released |
+| LOG-GUID-031 | README Editing Policy | [README_POLICY.md](./contributing/README_POLICY.md) | Released |
+| LOG-GUID-032 | Configuration Strategies - Advanced | [CONFIG_STRATEGIES_ADVANCED.md](./CONFIG_STRATEGIES_ADVANCED.md) | Released |
+| LOG-GUID-033 | Log Server Guide | [LOG_SERVER_GUIDE.md](./LOG_SERVER_GUIDE.md) | Released |
+| LOG-GUID-034 | Crash-Safe Logger Guide | [CRASH_SAFETY_GUIDE.md](./CRASH_SAFETY_GUIDE.md) | Released |
 
-### Performance (8)
+### Performance (7)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
@@ -170,38 +174,39 @@ Total documents: **75**
 | LOG-PERF-004 | Logger System Performance Guide | [PERFORMANCE.md](./guides/PERFORMANCE.md) | Released |
 | LOG-PERF-005 | Logger System - 성능 기준 메트릭 | [BASELINE.kr.md](./performance/BASELINE.kr.md) | Released |
 | LOG-PERF-006 | Logger System - Performance Baseline Metrics | [BASELINE.md](./performance/BASELINE.md) | Released |
-| LOG-PERF-007 | CI/CD 성능 지표 자동화 제안서 | [CI_CD_PERFORMANCE_PROPOSAL.md](./performance/CI_CD_PERFORMANCE_PROPOSAL.md) | Released |
 | LOG-PERF-008 | Decorator Pattern Performance Characteristics | [DECORATOR_PERFORMANCE.md](./performance/DECORATOR_PERFORMANCE.md) | Released |
 
-### Migration (4)
+### Migration (3)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
-| LOG-MIGR-001 | Migration Guide - Logger System | [MIGRATION.md](./advanced/MIGRATION.md) | Released |
 | LOG-MIGR-002 | Decorator Pattern Writer Migration Guide | [DECORATOR_MIGRATION.md](./guides/DECORATOR_MIGRATION.md) | Released |
 | LOG-MIGR-003 | 로거 시스템 마이그레이션 가이드 | [MIGRATION_GUIDE.kr.md](./guides/MIGRATION_GUIDE.kr.md) | Released |
 | LOG-MIGR-004 | Logger System Migration Guide | [MIGRATION_GUIDE.md](./guides/MIGRATION_GUIDE.md) | Released |
 
-### Integration (2)
+### Integration (3)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
 | LOG-INTR-001 | Logger System Integration Guide | [INTEGRATION.md](./guides/INTEGRATION.md) | Released |
 | LOG-INTR-002 | OpenTelemetry Integration Guide | [OPENTELEMETRY.md](./guides/OPENTELEMETRY.md) | Released |
+| LOG-INTR-003 | Ecosystem Integration | [ECOSYSTEM.md](./ECOSYSTEM.md) | Released |
 
-### Quality (4)
+### Quality (5)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
 | LOG-QUAL-001 | Logger System 프로덕션 품질 | [PRODUCTION_QUALITY.kr.md](./PRODUCTION_QUALITY.kr.md) | Released |
 | LOG-QUAL-002 | Logger System Production Quality | [PRODUCTION_QUALITY.md](./PRODUCTION_QUALITY.md) | Released |
-| LOG-QUAL-004 | Feature-Test-Module Traceability Matrix | [TRACEABILITY.md](./TRACEABILITY.md) | Released |
 | LOG-QUAL-003 | Testing Guide | [TESTING_GUIDE.md](./contributing/TESTING_GUIDE.md) | Released |
+| LOG-QUAL-004 | Feature-Test-Module Traceability Matrix | [TRACEABILITY.md](./TRACEABILITY.md) | Released |
+| LOG-QUAL-005 | Test & CI Inventory | [TEST_INVENTORY.md](./TEST_INVENTORY.md) | Released |
 
-### Security (3)
+### Security (4)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
+| LOG-COMP-001 | ISO/IEC 27001 Control Mapping | [iso-27001.md](./compliance/iso-27001.md) | Released |
 | LOG-SECU-001 | Security Module Guide | [SECURITY_GUIDE.md](./SECURITY_GUIDE.md) | Released |
 | LOG-SECU-002 | 보안 가이드 | [SECURITY.kr.md](./guides/SECURITY.kr.md) | Released |
 | LOG-SECU-003 | Security Guide | [SECURITY.md](./guides/SECURITY.md) | Released |
@@ -213,12 +218,10 @@ Total documents: **75**
 | LOG-ADR-001 | ADR-001: Decorator Pattern for Writer Composition | [ADR-001-decorator-pattern-adoption.md](./adr/ADR-001-decorator-pattern-adoption.md) | Accepted |
 | LOG-ADR-002 | ADR-002: Async Writer Architecture | [ADR-002-async-writer-architecture.md](./adr/ADR-002-async-writer-architecture.md) | Accepted |
 
-### Project (10)
+### Project (7)
 
 | doc_id | Topic | Document | Status |
 |--------|-------|----------|--------|
-| LOG-PROJ-001 | 변경 이력 - Logger System | [CHANGELOG.kr.md](./CHANGELOG.kr.md) | Released |
-| LOG-PROJ-002 | Changelog - Logger System | [CHANGELOG.md](./CHANGELOG.md) | Released |
 | LOG-PROJ-003 | Logger System 프로젝트 구조 | [PROJECT_STRUCTURE.kr.md](./PROJECT_STRUCTURE.kr.md) | Released |
 | LOG-PROJ-004 | Logger System Project Structure | [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md) | Released |
 | LOG-PROJ-005 | SOUP List &mdash; logger_system | [SOUP.md](./SOUP.md) | Released |
@@ -226,8 +229,3 @@ Total documents: **75**
 | LOG-PROJ-007 | Logger System CI/CD Dashboard | [CI_CD_DASHBOARD.md](./advanced/CI_CD_DASHBOARD.md) | Released |
 | LOG-PROJ-008 | Logger System 기여하기 | [CONTRIBUTING.kr.md](./contributing/CONTRIBUTING.kr.md) | Released |
 | LOG-PROJ-009 | Contributing to Logger System | [CONTRIBUTING.md](./contributing/CONTRIBUTING.md) | Released |
-| LOG-PROJ-010 | Korean Translation Summary | [TRANSLATION_SUMMARY.md](./contributing/TRANSLATION_SUMMARY.md) | Released |
-
----
-
-*Registry generated for issue [#563](https://github.com/kcenon/logger_system/issues/563).*

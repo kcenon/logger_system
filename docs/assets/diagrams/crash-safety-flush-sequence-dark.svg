@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1085.6 702" width="1085.6" height="702" role="img" aria-label="Crash-Safe Logger Signal &amp; Emergency Flush Sequence">
+  <title>Crash-Safe Logger Signal &amp; Emergency Flush Sequence</title>
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#000000" flood-opacity="0.40"/>
+    </filter>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#818cf8"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2dd4bf"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c084fc"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <rect width="1085.6" height="702" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="24" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Crash-Safe Logger Signal &amp; Emergency Flush Sequence</text>
+  <text x="24" y="54" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#94a3b8">Normal periodic auto-flush vs async-signal-safe emergency_flush() on SIGSEGV/SIGABRT/SIGTERM/SIGINT</text>
+  <g class="dg-pill">
+    <rect x="945.3" y="20" width="116.3" height="20" rx="10" fill="#0f172a" stroke="#fb7185" stroke-width="1"/>
+    <text x="1003.5" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#ffe4e6" text-anchor="middle">crash_safe_logger</text>
+  </g>
+  <line x1="24" y1="66" x2="1061.6" y2="66" stroke="#334155" stroke-width="1"/>
+  <line x1="98" y1="126" x2="98" y2="636" stroke="#818cf8" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="28" y="84" width="140" height="40" rx="20" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="98" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e0e7ff" text-anchor="middle">Application</text>
+  </g>
+  <line x1="272" y1="126" x2="272" y2="636" stroke="#fb7185" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="202" y="84" width="140" height="40" rx="20" fill="#2c0a14" stroke="#fb7185" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="272" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffe4e6" text-anchor="middle">OS Signal</text>
+  </g>
+  <line x1="508.4" y1="126" x2="508.4" y2="636" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="436.2" y="84" width="144.3" height="40" rx="20" fill="#271a03" stroke="#fbbf24" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="508.4" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#fef3c7" text-anchor="middle">crash_safe_logger</text>
+  </g>
+  <line x1="753.6" y1="126" x2="753.6" y2="636" stroke="#60a5fa" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="683.6" y="84" width="140" height="40" rx="20" fill="#172554" stroke="#60a5fa" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="753.6" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#dbeafe" text-anchor="middle">underlying logger</text>
+  </g>
+  <line x1="987.6" y1="126" x2="987.6" y2="636" stroke="#34d399" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="917.6" y="84" width="140" height="40" rx="20" fill="#022c22" stroke="#34d399" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="987.6" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#d1fae5" text-anchor="middle">Disk Storage</text>
+  </g>
+  <path d="M 98 160 L 506.4 160" fill="none" stroke="#818cf8" stroke-width="1.6" marker-end="url(#arrow-indigo)"/>
+  <g class="dg-edge-label">
+    <rect x="187.4" y="136" width="231.6" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="303.2" y="148.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#818cf8" text-anchor="middle">install_crash_handlers() + log(level, msg)</text>
+  </g>
+  <path d="M 508.4 214 L 751.6 214" fill="none" stroke="#60a5fa" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <g class="dg-edge-label">
+    <rect x="544.8" y="190" width="172.4" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="631" y="202.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#60a5fa" text-anchor="middle">delegate log() to async buffer</text>
+  </g>
+  <path d="M 508.4 268 L 751.6 268" fill="none" stroke="#2dd4bf" stroke-width="1.6" marker-end="url(#arrow-teal)"/>
+  <g class="dg-edge-label">
+    <rect x="519.6" y="244" width="222.8" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="631" y="256.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#2dd4bf" text-anchor="middle">auto_flush_thread: flush_with_timeout()</text>
+  </g>
+  <path d="M 753.6 322 L 985.6 322" fill="none" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrow-emerald)"/>
+  <g class="dg-edge-label">
+    <rect x="781.2" y="298" width="178.8" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="870.6" y="310.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#34d399" text-anchor="middle">periodic flush to persistent log</text>
+  </g>
+  <path d="M 272 376 L 506.4 376" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-rose)"/>
+  <g class="dg-edge-label">
+    <rect x="282" y="352" width="216.4" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="390.2" y="364.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#fb7185" text-anchor="middle">SIGSEGV / SIGABRT / SIGTERM / SIGINT</text>
+  </g>
+  <g class="dg-card">
+    <rect x="379.6" y="412" width="257.7" height="36" rx="10" fill="#271a03" stroke="#fbbf24" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="508.4" y="434.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#fef3c7" text-anchor="middle">emergency_flush() [atomic + try_lock()]</text>
+  </g>
+  <path d="M 508.4 484 L 751.6 484" fill="none" stroke="#fb7185" stroke-width="1.6" marker-end="url(#arrow-rose)"/>
+  <g class="dg-edge-label">
+    <rect x="518.4" y="460" width="225.2" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="631" y="472.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#fb7185" text-anchor="middle">logger_-&gt;flush() (best-effort, no alloc)</text>
+  </g>
+  <path d="M 753.6 538 L 985.6 538" fill="none" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrow-emerald)"/>
+  <g class="dg-edge-label">
+    <rect x="763.6" y="514" width="214" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="870.6" y="526.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#34d399" text-anchor="middle">flush buffered logs before termination</text>
+  </g>
+  <path d="M 508.4 592 L 274 592" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-slate)"/>
+  <g class="dg-edge-label">
+    <rect x="289.2" y="568" width="202" height="18" rx="4" fill="#1e293b" fill-opacity="0.95" stroke="#475569" stroke-width="0.9"/>
+    <text x="390.2" y="580.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">chain old sigaction or std::exit(sig)</text>
+  </g>
+  <g class="dg-legend">
+    <rect x="24" y="654" width="1037.6" height="32" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <line x1="40" y1="670" x2="66" y2="670" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+    <text x="74" y="673.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#cbd5e1">Normal logging and periodic flush path</text>
+    <line x1="303.8" y1="670" x2="329.8" y2="670" stroke="#fb7185" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-rose)"/>
+    <text x="337.8" y="673.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#cbd5e1">Async-signal-safe crash handling and handler chaining</text>
+  </g>
+</svg>

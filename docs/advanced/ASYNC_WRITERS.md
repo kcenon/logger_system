@@ -466,7 +466,7 @@ If experiencing queue full errors:
 ## Related Documentation
 
 - [Custom Writers Guide](CUSTOM_WRITERS.md) - Creating custom writer implementations
-- [Architecture Overview](ARCHITECTURE.md) - System architecture and design
+- [Architecture Overview](../ARCHITECTURE.md) - System architecture and design
 - [Performance Benchmarks](../BENCHMARKS.md) - Detailed performance analysis
 - [Thread System Integration](../integration/THREAD_SYSTEM.md) - Thread system integration
 

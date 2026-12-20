@@ -3,10 +3,12 @@ doc_id: "LOG-PROJ-010"
 doc_title: "Korean Translation Summary"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "logger_system"
 category: "PROJ"
 ---
+
+> **Deprecated / Archived**: Historical translation tracking snapshot superseded by active bilingual documentation parity.
 
 # Korean Translation Summary
 

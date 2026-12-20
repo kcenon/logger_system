@@ -1,8 +1,8 @@
 ---
-doc_id: "LOG-API-002a"
+doc_id: "LOG-API-004"
 doc_title: "API Reference - Core"
 doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "logger_system"
 category: "API"
@@ -14,8 +14,8 @@ category: "API"
 
 > **Split from**: [API_REFERENCE.md](API_REFERENCE.md)
 
-**Version**: 0.5.0.0
-**Last Updated**: 2026-02-08
+**Version**: 1.0.0
+**Last Updated**: 2026-12-21
 
 ## Table of Contents
 - [Overview](#overview)
@@ -33,11 +33,11 @@ category: "API"
 
 ## Overview
 
-The Logger System (v5.0) provides a high-performance, thread-safe logging framework with:
+The Logger System (`1.0.0`) provides a high-performance, thread-safe logging framework with:
 
-- **Dual API Design**: Supports both `common::interfaces::ILogger` (standardized) and native `logger_system::log_level` (backward compatible)
-- **Standalone Mode**: No external dependencies required (uses `std::jthread` internally)
-- **Optional Integration**: Thread_system integration is optional since v3.0
+- **Dual API Design**: Supports both `common::interfaces::ILogger` (standardized) and native `kcenon::logger::log_level` (aliased to `common::interfaces::log_level`)
+- **Standalone Mode**: No external threading dependencies required (uses `std::jthread` internally)
+- **Optional Integration**: `thread_system` integration is optional (`KCENON_WITH_THREAD_SYSTEM` / `LOGGER_USE_THREAD_SYSTEM`)
 - **C++20 Features**: Leverages Concepts and `source_location` for enhanced developer experience
 - **Unified Log Context** (v3.3.0): Thread-safe, category-based context management with type-safe storage
 - **Structured Logging** (v3.1.0): Fluent builder API for creating structured log entries with arbitrary fields
@@ -476,7 +476,7 @@ The canonical way to create a structured log entry is through the logger's `log_
 [[nodiscard]] structured_log_builder log_structured(log_level level);
 ```
 
-Context fields set via `set_context()` on the logger are automatically included in all structured log entries.
+Context fields set via `logger->context().set(...)` on the logger are automatically included in all structured log entries (the legacy `set_context()` method was removed in `#534`).
 
 #### Usage Example
 
@@ -504,8 +504,8 @@ logger->log_structured(log_level::error)
     .emit();
 
 // With context fields (automatically included)
-logger->set_context("request_id", "req-789");
-logger->set_context("trace_id", "trace-456");
+logger->context().set("request_id", "req-789");
+logger->context().set("trace_id", "trace-456");
 
 logger->log_structured(log_level::info)
     .message("Processing request")
@@ -1032,4 +1032,4 @@ public:
 
 ---
 
-*Last Updated: 2026-02-08*
+*Last Updated: 2026-12-21*

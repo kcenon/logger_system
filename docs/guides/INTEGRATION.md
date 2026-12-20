@@ -749,6 +749,6 @@ if (metrics.get_queue_utilization_percent() > 80) {
 ## References
 
 - [logger_system README.md](../../README.md) - Project overview
-- [STRUCTURE.md](../advanced/STRUCTURE.md) - Directory structure and organization
+- [PROJECT_STRUCTURE.md](../PROJECT_STRUCTURE.md) - Directory structure and organization
 - [common_system](https://github.com/kcenon/common_system) - Common system architecture and integration patterns
 <!-- TODO: common_system sibling paths are not available from this repo tree -->

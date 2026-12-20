@@ -12,26 +12,26 @@ category: "GUID"
 
 ## Table of Contents
 
-- [🎯 Goal](#-goal)
-- [🚀 Quick Start](#-quick-start)
+- [Goal](#goal)
+- [Quick Start](#quick-start)
   - [Step 1: Include Headers](#step-1-include-headers)
   - [Step 2: Create Hybrid Writer](#step-2-create-hybrid-writer)
   - [Step 3: Verify](#step-3-verify)
-- [📊 3 Usage Scenarios](#-3-usage-scenarios)
+- [3 Usage Scenarios](#3-usage-scenarios)
   - [Scenario 1: General Web Services (Recommended)](#scenario-1-general-web-services-recommended)
   - [Scenario 2: Finance/Medical Systems (Maximum Reliability)](#scenario-2-financemedical-systems-maximum-reliability)
   - [Scenario 3: Games/Real-time Systems (High Performance)](#scenario-3-gamesreal-time-systems-high-performance)
-- [🔧 Configuration Options](#-configuration-options)
-- [✅ Verification Methods](#-verification-methods)
+- [Configuration Options](#configuration-options)
+- [Verification Methods](#verification-methods)
   - [Test 1: Check Critical Logs](#test-1-check-critical-logs)
   - [Test 2: Crash Simulation](#test-2-crash-simulation)
   - [Test 3: Ctrl+C Test](#test-3-ctrlc-test)
-- [📚 Learn More](#-learn-more)
-- [🐛 Troubleshooting](#-troubleshooting)
+- [Learn More](#learn-more)
+- [Troubleshooting](#troubleshooting)
   - ["WAL file not created"](#wal-file-not-created)
   - ["Performance too slow"](#performance-too-slow)
   - ["Signal handler not working"](#signal-handler-not-working)
-- [💡 Key Points](#-key-points)
+- [Key Points](#key-points)
 
 # Critical Logging Quick Start
 
@@ -41,13 +41,13 @@ category: "GUID"
 
 ---
 
-## 🎯 Goal
+## Goal
 
 **Guarantee that critical logs are never lost** in production environments.
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Step 1: Include Headers
 
@@ -92,7 +92,7 @@ logger->log(log_level::critical, "Critical error");
 
 ---
 
-## 📊 3 Usage Scenarios
+## 3 Usage Scenarios
 
 ### Scenario 1: General Web Services (Recommended)
 
@@ -149,7 +149,7 @@ logger.add_writer(std::move(hybrid));
 
 ---
 
-## 🔧 Configuration Options
+## Configuration Options
 
 ```cpp
 critical_writer_config{
@@ -171,7 +171,7 @@ critical_writer_config{
 
 ---
 
-## ✅ Verification Methods
+## Verification Methods
 
 ### Test 1: Check Critical Logs
 
@@ -207,7 +207,7 @@ $ cat app.log
 
 ---
 
-## 📚 Learn More
+## Learn More
 
 - **Detailed Guide**: [CRITICAL_LOG_PREVENTION.md](CRITICAL_LOG_PREVENTION.md)
 - **Example Code**: [critical_logging_example.cpp](../../examples/critical_logging_example.cpp)
@@ -215,7 +215,7 @@ $ cat app.log
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### "WAL file not created"
 
@@ -241,7 +241,7 @@ config.sync_on_critical = false;  // 10x faster
 
 ---
 
-## 💡 Key Points
+## Key Points
 
 1. **Use hybrid_writer** → Performance + Safety
 2. **Only critical/fatal immediately flushed** → Minimal overhead

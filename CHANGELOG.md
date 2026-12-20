@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Modernize ecosystem documentation across `README.{md,kr.md}`, `docs/ARCHITECTURE.{md,kr.md}`, `docs/API_REFERENCE.{md,kr.md}`, `docs/API_REFERENCE_CORE.md`, `docs/BENCHMARKS.{md,kr.md}`, `docs/performance/BASELINE.kr.md`, `docs/README.kr.md`, `CLAUDE.md`, and `Doxyfile` to align with version `1.0.0`, CMake targets, `context().set()`, and Tier 2 baseline measurements ([#707](https://github.com/kcenon/logger_system/issues/707))
+- Migrate Mermaid and Tier-B ASCII diagrams to light/dark declarative SVG pairs under `docs/assets/diagrams/` (`ecosystem-self`, `async-logging-pipeline`, `writer-decorator-hierarchy`, `otlp-observability-pipeline`, `crash-safety-flush-sequence`, `writer-selection-flowchart`) ([#707](https://github.com/kcenon/logger_system/issues/707))
+- Replace 8 stubbed Korean guides with full translations and bring `docs/ARCHITECTURE.kr.md` and `docs/performance/BASELINE.kr.md` to English parity ([#707](https://github.com/kcenon/logger_system/issues/707))
+- Archive superseded point-in-time architecture, structure, changelog, proposal, migration, and translation summary docs into `docs/archive/` and synchronize the `docs/README.md` SSOT registry ([#707](https://github.com/kcenon/logger_system/issues/707))
+
 ## [1.0.0] - 2026-12-15
 
 ### Changed
