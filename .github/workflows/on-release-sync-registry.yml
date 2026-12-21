@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   sync:
-    uses: kcenon/common_system/.github/workflows/sync-vcpkg-registry.yml@a4798ed4d713216cf437ffdd048bea678e3d335c
+    uses: kcenon/common_system/.github/workflows/sync-vcpkg-registry.yml@5f439e0b47282c6f5cb6d67d503712eea93ba83b
     with:
       port-name: kcenon-logger-system
       version: ${{ github.event.release.tag_name }}
