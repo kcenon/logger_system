@@ -50,7 +50,7 @@ category: "GUID"
   - [1. Default Configuration (General Services)](#1-default-configuration-general-services)
   - [2. High Reliability Configuration (Finance/Medical)](#2-high-reliability-configuration-financemedical)
   - [3. High Performance Configuration (Games/Real-time Systems)](#3-high-performance-configuration-gamesreal-time-systems)
-- [Testing & Verification](#testing-verification)
+- [Testing & Verification](#testing--verification)
   - [1. Critical Log Loss Test](#1-critical-log-loss-test)
     - [Verification Method:](#verification-method)
   - [2. WAL Recovery Test](#2-wal-recovery-test)
