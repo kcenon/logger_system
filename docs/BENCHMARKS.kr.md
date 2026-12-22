@@ -176,7 +176,7 @@ cmake --build --preset release --parallel
 
 지속적 회귀 모니터링 기준:
 - [docs/performance/BASELINE.kr.md](performance/BASELINE.kr.md) (`v1.2.0` 기준선 표)
-- [Benchmarks Workflow](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml)
+- [Performance Regression Workflow](https://github.com/kcenon/logger_system/actions/workflows/performance-regression.yml)
 
 **회귀 허용 임계값**:
 - **처리량**: 기준선 대비 ±5%

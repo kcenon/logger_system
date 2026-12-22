@@ -1,13 +1,23 @@
 name: Performance Regression
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: [main, develop]
     paths:
       - 'include/**'
       - 'src/**'
       - 'benchmarks/**'
       - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.github/workflows/performance-regression.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'include/**'
+      - 'src/**'
+      - 'benchmarks/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
       - '.github/workflows/performance-regression.yml'
   workflow_dispatch:
 
@@ -20,13 +30,18 @@ jobs:
     uses: kcenon/common_system/.github/workflows/reusable-perf-regression.yml@main
     with:
       apt-packages: 'cmake ninja-build g++ libbenchmark-dev'
-      repetitions: 5
+      repetitions: 7
       threshold-pct: 10
+      det-threshold-pct: 2
+      confirmation-rerun: true
+      validate-schema: true
       comment-title: 'logger_system Performance A/B Report'
       setup-cmd: |
         git clone --depth 1 https://github.com/kcenon/common_system.git "$WORKSPACE_ROOT/common_system"
         cmake -B "$WORKSPACE_ROOT/build-common" -S "$WORKSPACE_ROOT/common_system" -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=gcc \
+          -DCMAKE_CXX_COMPILER=g++ \
           -DCOMMON_BUILD_TESTS=OFF \
           -DCOMMON_BUILD_EXAMPLES=OFF \
           -DCOMMON_BUILD_BENCHMARKS=OFF \
@@ -36,8 +51,11 @@ jobs:
       build-cmd: |
         cmake -B "$BUILD_DIR" -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=gcc \
+          -DCMAKE_CXX_COMPILER=g++ \
           -DCMAKE_PREFIX_PATH="$WORKSPACE_ROOT/deps-install" \
           -DFETCHCONTENT_SOURCE_DIR_COMMONSYSTEM="$WORKSPACE_ROOT/common_system" \
+          -DLOGGER_BUILD_BENCHMARKS=ON \
           -DBUILD_BENCHMARKS=ON \
           -DBUILD_TESTS=OFF \
           -DLOGGER_STANDALONE_MODE=ON
@@ -48,6 +66,7 @@ jobs:
           BIN="$(find "$BUILD_DIR" -type f -name "$name" -perm -111 | head -n 1)"
           if [ -n "$BIN" ]; then
             "$BIN" \
+              ${PERF_FILTER:+--benchmark_filter="$PERF_FILTER"} \
               --benchmark_format=json \
               --benchmark_out="$BUILD_DIR/${name}.json" \
               --benchmark_min_time=0.2s

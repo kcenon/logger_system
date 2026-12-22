@@ -87,8 +87,7 @@ schedules below are read directly from each file.
 | `static-analysis.yml`           | Static Analysis          | push, pull_request | — |
 | `sanitizers.yml`                | Sanitizer Tests          | push, pull_request, workflow_dispatch | — |
 | `integration-tests.yml`         | Integration Tests        | push, pull_request, workflow_dispatch | — |
-| `benchmarks.yml`                | Benchmarks               | push, pull_request, workflow_dispatch, schedule | `0 2 * * *` (daily) |
-| `performance-regression.yml`    | Performance Regression   | pull_request | — |
+| `performance-regression.yml`    | Performance Regression   | push, pull_request, workflow_dispatch | — |
 | `cve-scan.yml`                  | CVE Security Scan        | push, pull_request, schedule, workflow_dispatch | `0 2 * * *` (daily) |
 | `osv-scanner.yml`               | OSV Vulnerability Scan   | push, pull_request, schedule, workflow_dispatch | `17 3 * * 0` (weekly, Sun) |
 | `sbom.yml`                      | SBOM Generation          | push, pull_request, release, schedule, workflow_dispatch | `0 3 * * 0` (weekly, Sun) |
