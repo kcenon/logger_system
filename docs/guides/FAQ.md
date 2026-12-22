@@ -400,7 +400,7 @@ logger->critical("System failure", {{"errno", errno}});
 **Documentation:**
 - [Getting Started](GETTING_STARTED.md) - Quick start guide
 - [Best Practices](BEST_PRACTICES.md) - Production patterns
-- [Architecture](../architecture.md) - System design
+- [Architecture](../ARCHITECTURE.md) - System design
 - [API Reference](../API_REFERENCE.md) - Complete API
 
 **Support:**
