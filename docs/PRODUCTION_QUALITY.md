@@ -147,7 +147,7 @@ UBSanitizer:
 ---
 
 #### 3. Performance Benchmark Pipeline
-**Workflow**: `.github/workflows/benchmarks.yml`
+**Workflow**: `.github/workflows/performance-regression.yml`
 
 **Benchmarks Run**:
 1. **Throughput benchmarks**: Single/multi-threaded logging

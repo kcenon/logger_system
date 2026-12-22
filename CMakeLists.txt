@@ -40,7 +40,7 @@ include(cmake/testing.cmake)        # 7. enable_testing(), tests/, integration_t
 include(cmake/examples.cmake)       # 8. examples/samples subdirectory wiring
 
 # Benchmarks remain inline (relies on cmake/FetchBenchmark.cmake helper)
-if(BUILD_BENCHMARKS)
+if(LOGGER_BUILD_BENCHMARKS OR BUILD_BENCHMARKS)
     add_subdirectory(benchmarks)
 endif()
 
