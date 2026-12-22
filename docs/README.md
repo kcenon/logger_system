@@ -53,7 +53,7 @@ Total documents: **77**
 | 33 | LOG-GUID-021 | Getting Started with Logger System | [GETTING_STARTED.md](./guides/GETTING_STARTED.md) | Released |
 | 34 | LOG-GUID-022 | 빠른 시작 가이드 | [QUICK_START.kr.md](./guides/QUICK_START.kr.md) | Released |
 | 35 | LOG-GUID-023 | Quick Start Guide | [QUICK_START.md](./guides/QUICK_START.md) | Released |
-| 36 | LOG-GUID-024 | Logger System Integration Guide | [README.md](./integration/README.md) | Released |
+| 36 | LOG-GUID-024 | Integration Directory Index | [README.md](./integration/README.md) | Released |
 | 37 | LOG-GUID-025 | thread_system 통합 가이드 | [THREAD_SYSTEM.kr.md](./integration/THREAD_SYSTEM.kr.md) | Released |
 | 38 | LOG-GUID-026 | Async Integration Guide | [THREAD_SYSTEM.md](./integration/THREAD_SYSTEM.md) | Released |
 | 39 | LOG-GUID-027 | Getting Started with logger_system | [GETTING_STARTED.md](./GETTING_STARTED.md) | Released |
@@ -152,7 +152,7 @@ Total documents: **77**
 | LOG-GUID-021 | Getting Started with Logger System | [GETTING_STARTED.md](./guides/GETTING_STARTED.md) | Released |
 | LOG-GUID-022 | 빠른 시작 가이드 | [QUICK_START.kr.md](./guides/QUICK_START.kr.md) | Released |
 | LOG-GUID-023 | Quick Start Guide | [QUICK_START.md](./guides/QUICK_START.md) | Released |
-| LOG-GUID-024 | Logger System Integration Guide | [README.md](./integration/README.md) | Released |
+| LOG-GUID-024 | Integration Directory Index | [README.md](./integration/README.md) | Released |
 | LOG-GUID-025 | thread_system 통합 가이드 | [THREAD_SYSTEM.kr.md](./integration/THREAD_SYSTEM.kr.md) | Released |
 | LOG-GUID-026 | Async Integration Guide | [THREAD_SYSTEM.md](./integration/THREAD_SYSTEM.md) | Released |
 | LOG-GUID-027 | Getting Started with logger_system | [GETTING_STARTED.md](./GETTING_STARTED.md) | Released |
