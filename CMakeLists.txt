@@ -8,9 +8,10 @@ else()
 endif()
 
 # Read version from the VERSION file (single source of truth, R-29).
-# The file contains a single SemVer line, e.g. "1.0.0".
+# The file contains a single SemVer line, e.g. "2.0.0".
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" LOGGER_VERSION_RAW)
-string(STRIP "${LOGGER_VERSION_RAW}" LOGGER_VERSION)
+string(STRIP "${LOGGER_VERSION_RAW}" LOGGER_VERSION_FULL)
+string(REGEX REPLACE "[-+].*$" "" LOGGER_VERSION "${LOGGER_VERSION_FULL}")
 
 project(
     logger_system
