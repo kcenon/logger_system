@@ -8,9 +8,10 @@ else()
 endif()
 
 # Read version from the VERSION file (single source of truth, R-29).
-# The file contains a single SemVer line, e.g. "1.0.0".
+# The file contains a single SemVer line, e.g. "2.0.0".
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" LOGGER_VERSION_RAW)
-string(STRIP "${LOGGER_VERSION_RAW}" LOGGER_VERSION)
+string(STRIP "${LOGGER_VERSION_RAW}" LOGGER_VERSION_FULL)
+string(REGEX REPLACE "[-+].*$" "" LOGGER_VERSION "${LOGGER_VERSION_FULL}")
 
 project(
     logger_system
@@ -40,7 +41,7 @@ include(cmake/testing.cmake)        # 7. enable_testing(), tests/, integration_t
 include(cmake/examples.cmake)       # 8. examples/samples subdirectory wiring
 
 # Benchmarks remain inline (relies on cmake/FetchBenchmark.cmake helper)
-if(BUILD_BENCHMARKS)
+if(LOGGER_BUILD_BENCHMARKS OR BUILD_BENCHMARKS)
     add_subdirectory(benchmarks)
 endif()
 

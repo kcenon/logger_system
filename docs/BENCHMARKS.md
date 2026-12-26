@@ -176,7 +176,7 @@ cmake --build --preset release --parallel
 
 Continuous regression checks are tracked via:
 - [docs/performance/BASELINE.md](performance/BASELINE.md) (`v1.2.0` baseline tables)
-- [Benchmarks Workflow](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml)
+- [Performance Regression Workflow](https://github.com/kcenon/logger_system/actions/workflows/performance-regression.yml)
 
 **Regression Thresholds**:
 - **Throughput**: ±5% tolerance against host baseline

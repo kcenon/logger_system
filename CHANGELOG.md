@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Unify ecosystem baseline version to `2.0.0` across `VERSION`, `CMakeLists.txt`, `vcpkg.json`, and `Doxyfile`, add release workflow, and drop the legacy `openssl` `3.4.1` vcpkg override in favor of the pinned vcpkg baseline.
+
 ### Documentation
 
 - Modernize ecosystem documentation across `README.{md,kr.md}`, `docs/ARCHITECTURE.{md,kr.md}`, `docs/API_REFERENCE.{md,kr.md}`, `docs/API_REFERENCE_CORE.md`, `docs/BENCHMARKS.{md,kr.md}`, `docs/performance/BASELINE.kr.md`, `docs/README.kr.md`, `CLAUDE.md`, and `Doxyfile` to align with version `1.0.0`, CMake targets, `context().set()`, and Tier 2 baseline measurements ([#707](https://github.com/kcenon/logger_system/issues/707))

@@ -1,13 +1,13 @@
 [![CI](https://github.com/kcenon/logger_system/actions/workflows/ci.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/ci.yml)
 [![Sanitizers](https://github.com/kcenon/logger_system/actions/workflows/sanitizers.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/sanitizers.yml)
-[![Benchmarks](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml)
+[![Performance Regression](https://github.com/kcenon/logger_system/actions/workflows/performance-regression.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/performance-regression.yml)
 [![Code Coverage](https://github.com/kcenon/logger_system/actions/workflows/coverage.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/coverage.yml)
 [![Static Analysis](https://github.com/kcenon/logger_system/actions/workflows/static-analysis.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/static-analysis.yml)
 [![Documentation](https://github.com/kcenon/logger_system/actions/workflows/build-Doxygen.yaml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/build-Doxygen.yaml)
 
 # Logger System
 
-**Status: active** | **Latest published release:** [v0.1.3](https://github.com/kcenon/logger_system/releases/tag/v0.1.3) (version `1.0.0` staged, untagged)
+**Status: active** | **Latest published release:** [v0.1.3](https://github.com/kcenon/logger_system/releases/tag/v0.1.3) (version `2.0.0` staged, untagged)
 
 > **Language:** **English** | [한국어](README.kr.md)
 
@@ -33,7 +33,7 @@ Benchmark suites, methodology, and measured throughput/latency figures are maint
 |------------|---------|----------|-------|
 | C++20 Compiler | GCC 13+ / Clang 14+ / Apple Clang 15+ / MSVC 19.29+ (VS 2019 16.10+ / VS 2022) | Yes | `std::format` enforced by `cmake/compiler.cmake` |
 | CMake | 3.20+ | Yes | 3.28+ for C++20 modules |
-| [common_system](https://github.com/kcenon/common_system) (`kcenon-common-system`) | 1.0.0 | Yes | Only required production dependency (`ILogger`, `Result<T>`, concepts) |
+| [common_system](https://github.com/kcenon/common_system) (`kcenon-common-system`) | 2.0.0 | Yes | Only required production dependency (`ILogger`, `Result<T>`, concepts) |
 
 > **Note**: `kcenon-common-system` is the only required production dependency (no required third-party production dependencies in the default vcpkg build). See [docs/SOUP.md](docs/SOUP.md) and [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY) for the dependency inventory.
 

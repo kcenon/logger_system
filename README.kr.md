@@ -1,13 +1,13 @@
 [![CI](https://github.com/kcenon/logger_system/actions/workflows/ci.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/ci.yml)
 [![Sanitizers](https://github.com/kcenon/logger_system/actions/workflows/sanitizers.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/sanitizers.yml)
-[![Benchmarks](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/benchmarks.yml)
+[![Performance Regression](https://github.com/kcenon/logger_system/actions/workflows/performance-regression.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/performance-regression.yml)
 [![Code Coverage](https://github.com/kcenon/logger_system/actions/workflows/coverage.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/coverage.yml)
 [![Static Analysis](https://github.com/kcenon/logger_system/actions/workflows/static-analysis.yml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/static-analysis.yml)
 [![Documentation](https://github.com/kcenon/logger_system/actions/workflows/build-Doxygen.yaml/badge.svg)](https://github.com/kcenon/logger_system/actions/workflows/build-Doxygen.yaml)
 
 # Logger System
 
-**Status: active** | **Latest published release:** [v0.1.3](https://github.com/kcenon/logger_system/releases/tag/v0.1.3) (version `1.0.0` staged, untagged)
+**Status: active** | **Latest published release:** [v0.1.3](https://github.com/kcenon/logger_system/releases/tag/v0.1.3) (version `2.0.0` staged, untagged)
 
 > **Language:** [English](README.md) | **한국어**
 
@@ -33,7 +33,7 @@
 |--------|------|------|------|
 | C++20 컴파일러 | GCC 13+ / Clang 14+ / Apple Clang 15+ / MSVC 19.29+ (VS 2019 16.10+ / VS 2022) | 예 | `cmake/compiler.cmake`에서 `std::format` 검증 |
 | CMake | 3.20+ | 예 | C++20 모듈 빌드 시 3.28+ |
-| [common_system](https://github.com/kcenon/common_system) (`kcenon-common-system`) | 1.0.0 | 예 | 유일한 필수 프로덕션 의존성 (`ILogger`, `Result<T>`, concepts) |
+| [common_system](https://github.com/kcenon/common_system) (`kcenon-common-system`) | 2.0.0 | 예 | 유일한 필수 프로덕션 의존성 (`ILogger`, `Result<T>`, concepts) |
 
 > **참고**: 기본 vcpkg 빌드의 유일한 필수 프로덕션 의존성은 `kcenon-common-system`입니다(필수 서드파티 프로덕션 의존성 없음). 전체 목록은 [docs/SOUP.md](docs/SOUP.md) 및 [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY)를 참조하세요.
 
