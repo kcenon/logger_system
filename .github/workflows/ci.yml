@@ -26,9 +26,6 @@ jobs:
           - os: ubuntu-24.04
             compiler: clang
             triplet: x64-linux
-          - os: macos-15
-            compiler: clang
-            triplet: arm64-osx
           - os: windows-2022
             compiler: msvc
             triplet: x64-windows
@@ -73,11 +70,6 @@ jobs:
         g++ --version | head -1
         clang --version | head -1
         clang++ --version | head -1
-
-    - name: Install dependencies (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        brew install ninja pkg-config curl zip unzip autoconf automake autoconf-archive
 
     - name: Setup Visual Studio (Windows)
       if: runner.os == 'Windows'
@@ -388,8 +380,6 @@ jobs:
         include:
           - os: ubuntu-24.04
             compiler: gcc
-          - os: macos-15
-            compiler: clang
 
     steps:
     - name: Checkout code
@@ -412,11 +402,6 @@ jobs:
       run: |
         sudo apt update
         sudo apt install -y cmake build-essential ninja-build
-
-    - name: Install dependencies (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        brew install ninja
 
     - name: Build core-only (without server/analysis modules)
       run: |

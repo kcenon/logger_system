@@ -1,0 +1,53 @@
+# Reviewed shell steps for isolated local macOS arm64 verification.
+jobs:
+  regression:
+    steps:
+      - name: Record macOS arm64 toolchain metadata
+        run: |
+          set -euo pipefail
+          sw_vers
+          clang++ --version | head -n 1
+          cmake --version | head -n 1
+          ninja --version
+
+      - name: Clone common_system and thread_system dependencies
+        run: |
+          set -euo pipefail
+          rm -rf common_system thread_system
+          git clone --depth 1 https://github.com/kcenon/common_system.git common_system
+          git clone --depth 1 https://github.com/kcenon/thread_system.git thread_system
+
+      - name: Build core-only library (without server/analysis modules)
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-core-only -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=/usr/bin/clang \
+            -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+            -DBUILD_TESTS=OFF \
+            -DBUILD_SAMPLES=OFF \
+            -DLOGGER_WITH_SERVER=OFF \
+            -DLOGGER_WITH_ANALYSIS=OFF \
+            -DUNIFIED_USE_LOCAL=ON
+          cmake --build build-core-only -j"$(sysctl -n hw.ncpu)"
+          test -f build-core-only/lib/liblogger_system.a
+
+      - name: Configure, build, and run unit and integration tests
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-full -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_FIND_PACKAGE_TARGETS_GLOBAL=ON \
+            -DCMAKE_C_COMPILER=/usr/bin/clang \
+            -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+            -DBUILD_TESTS=ON \
+            -DLOGGER_BUILD_TESTS=ON \
+            -DLOGGER_BUILD_INTEGRATION_TESTS=ON \
+            -DKCENON_WITH_COMMON_SYSTEM=ON \
+            -DKCENON_WITH_THREAD_SYSTEM=ON \
+            -DUNIFIED_USE_LOCAL=ON \
+            -DCOMMON_BUILD_TESTS=OFF \
+            -DCOMMON_BUILD_INTEGRATION_TESTS=OFF \
+            -DCOMMON_BUILD_EXAMPLES=OFF
+          cmake --build build-full --config Release -j"$(sysctl -n hw.ncpu)"
+          ctest --test-dir build-full --output-on-failure --no-tests=error -C Release --timeout 300
