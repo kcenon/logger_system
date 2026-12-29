@@ -7,9 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
 ### Changed
 
-- Unify ecosystem baseline version to `2.0.0` across `VERSION`, `CMakeLists.txt`, `vcpkg.json`, and `Doxyfile`, add release workflow, and drop the legacy `openssl` `3.4.1` vcpkg override in favor of the pinned vcpkg baseline.
+- Unify ecosystem baseline version to `2.0.0` across `VERSION`, `CMakeLists.txt`, `vcpkg.json`, and `Doxyfile`, add release workflow, and drop the legacy `openssl` `3.4.1` vcpkg override in favor of the pinned vcpkg baseline ([#721](https://github.com/kcenon/logger_system/pull/721)).
+- Relicense `logger_system` to `Apache-2.0 WITH LLVM-exception` ([#692](https://github.com/kcenon/logger_system/pull/692)).
+- Run macOS PR checks in isolated local runners (`local-macos.yml`, [#727](https://github.com/kcenon/logger_system/pull/727)) and align performance regression CI with Phase 1 standard ([#719](https://github.com/kcenon/logger_system/pull/719)).
+
+### Fixed
+
+- Guard encryption handling in `writer_builder` ([#729](https://github.com/kcenon/logger_system/pull/729)) and lower flaky async vs sync throughput ratio test floor ([#723](https://github.com/kcenon/logger_system/pull/723)).
+- Clamp `template_formatter` width specifiers to prevent OOM ([#690](https://github.com/kcenon/logger_system/pull/690)).
+
+### Performance
+
+- Optimize logger hot path, queueing, and formatting ([#701](https://github.com/kcenon/logger_system/pull/701)) and adopt `make_callable_job` with refreshed `thread_system` P0-P3 baselines ([#703](https://github.com/kcenon/logger_system/pull/703)).
 
 ### Documentation
 
