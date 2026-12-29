@@ -185,6 +185,7 @@ public:
     writer_builder& buffered(std::size_t max_entries = 100,
                              std::chrono::milliseconds flush_interval = std::chrono::milliseconds(5000));
 
+#if defined(LOGGER_USE_ENCRYPTION) || defined(LOGGER_HAS_ENCRYPTION)
     /**
      * @brief Add encryption decorator
      *
@@ -199,6 +200,7 @@ public:
      * @since 4.1.0
      */
     writer_builder& encrypted(security::secure_key key);
+#endif
 
     /**
      * @brief Add filtering decorator
