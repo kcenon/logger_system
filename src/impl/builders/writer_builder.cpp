@@ -17,7 +17,9 @@
 #include <kcenon/logger/writers/buffered_writer.h>
 #include <kcenon/logger/writers/filtered_writer.h>
 #include <kcenon/logger/writers/formatted_writer.h>
+#if defined(LOGGER_USE_ENCRYPTION) || defined(LOGGER_HAS_ENCRYPTION)
 #include <kcenon/logger/writers/encrypted_writer.h>
+#endif
 
 #include <stdexcept>
 
@@ -66,12 +68,14 @@ writer_builder& writer_builder::buffered(std::size_t max_entries,
     return *this;
 }
 
+#if defined(LOGGER_USE_ENCRYPTION) || defined(LOGGER_HAS_ENCRYPTION)
 writer_builder& writer_builder::encrypted(security::secure_key key) {
     ensure_core_writer();
     encryption_config config(encryption_algorithm::aes_256_gcm, std::move(key));
     writer_ = std::make_unique<encrypted_writer>(std::move(writer_), std::move(config));
     return *this;
 }
+#endif
 
 writer_builder& writer_builder::filtered(std::unique_ptr<log_filter_interface> filter) {
     ensure_core_writer();

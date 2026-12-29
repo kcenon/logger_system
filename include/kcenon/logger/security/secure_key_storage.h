@@ -20,7 +20,7 @@
 #include <random>
 
 // OpenSSL 3.x+ for secure memory cleanup (optional, fallback to manual zeroing)
-#if __has_include(<openssl/rand.h>)
+#if (defined(LOGGER_HAS_OPENSSL) || defined(LOGGER_HAS_LIBCRYPTO)) && __has_include(<openssl/rand.h>)
 #include <openssl/rand.h>
 #include <openssl/crypto.h>
 #include <openssl/opensslv.h>
