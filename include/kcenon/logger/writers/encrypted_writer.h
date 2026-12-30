@@ -56,7 +56,7 @@
 #include <functional>
 
 // OpenSSL for AES-GCM encryption
-#if __has_include(<openssl/evp.h>)
+#if (defined(LOGGER_HAS_ENCRYPTION) || defined(LOGGER_USE_ENCRYPTION) || defined(LOGGER_HAS_OPENSSL)) && __has_include(<openssl/evp.h>)
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 #include <openssl/err.h>

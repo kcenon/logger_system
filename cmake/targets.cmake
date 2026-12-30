@@ -318,6 +318,7 @@ endif()
 find_package(OpenSSL QUIET)
 if(OpenSSL_FOUND)
     target_link_libraries(logger_system PUBLIC OpenSSL::Crypto)
+    target_compile_definitions(logger_system PUBLIC LOGGER_HAS_LIBCRYPTO=1)
 endif()
 
 ##################################################
@@ -327,7 +328,11 @@ if(LOGGER_USE_ENCRYPTION)
     find_package(OpenSSL QUIET)
     if(OpenSSL_FOUND)
         target_link_libraries(logger_system PUBLIC OpenSSL::SSL OpenSSL::Crypto)
-        target_compile_definitions(logger_system PUBLIC LOGGER_HAS_OPENSSL=1)
+        target_compile_definitions(logger_system PUBLIC
+            LOGGER_HAS_OPENSSL=1
+            LOGGER_HAS_ENCRYPTION=1
+            LOGGER_USE_ENCRYPTION=1
+        )
         message(STATUS "Logger System: OpenSSL linked for encryption support (${OPENSSL_VERSION})")
     else()
         message(WARNING "Logger System: LOGGER_USE_ENCRYPTION=ON but OpenSSL not found, encryption features disabled")

@@ -21,7 +21,7 @@
 #include <ctime>
 
 // OpenSSL 3.x+ for HMAC via EVP_MAC API (optional, fallback to simple hash)
-#if __has_include(<openssl/hmac.h>)
+#if (defined(LOGGER_HAS_OPENSSL) || defined(LOGGER_HAS_LIBCRYPTO)) && __has_include(<openssl/hmac.h>)
 #include <openssl/hmac.h>
 #include <openssl/evp.h>
 #include <openssl/core_names.h>

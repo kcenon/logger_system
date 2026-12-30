@@ -17,6 +17,9 @@
 #include <kcenon/logger/interfaces/log_entry.h>
 #include <kcenon/logger/interfaces/log_filter_interface.h>
 #include <kcenon/logger/writers/async_writer.h>
+#if defined(LOGGER_USE_ENCRYPTION) || defined(LOGGER_HAS_ENCRYPTION)
+#include <kcenon/logger/security/secure_key_storage.h>
+#endif
 
 #include <chrono>
 #include <cstdio>
@@ -537,3 +540,34 @@ TEST_F(WriterBuilderTest, NullFilterPassThrough) {
 
     EXPECT_EQ(mock_ptr->write_count(), 1);
 }
+
+#if defined(LOGGER_USE_ENCRYPTION) || defined(LOGGER_HAS_ENCRYPTION)
+
+/**
+ * @test Verify encrypted() requires core writer
+ */
+TEST_F(WriterBuilderTest, EncryptedRequiresCoreWriter) {
+    writer_builder builder;
+    auto key_result = security::secure_key_storage::generate_key(32);
+    ASSERT_TRUE(key_result.has_value());
+    EXPECT_THROW(builder.encrypted(std::move(key_result.value())), std::logic_error);
+}
+
+/**
+ * @test Verify encrypted() wraps the core writer
+ */
+TEST_F(WriterBuilderTest, EncryptedDecorator) {
+    auto log_path = test_dir_ / "encrypted.log";
+    auto key_result = security::secure_key_storage::generate_key(32);
+    ASSERT_TRUE(key_result.has_value());
+
+    auto writer = writer_builder()
+        .file(log_path.string())
+        .encrypted(std::move(key_result.value()))
+        .build();
+
+    EXPECT_NE(writer, nullptr);
+    EXPECT_NE(writer->get_name().find("encrypted"), std::string::npos);
+}
+
+#endif
